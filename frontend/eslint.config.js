@@ -58,7 +58,7 @@ export default defineConfig(
 		}
 	},
 	{
-		files: ['src/pages/privacy/ui/PrivacyPage.svelte'],
+		files: ['src/pages/legal/ui/LegalPage.svelte'],
 		rules: { 'svelte/no-at-html-tags': 'off' }
 	},
 	{

@@ -16,3 +16,4 @@
 ## Optional
 
 - [Privacy policy](/legal/privacy)
+- [Help](/legal/help): using the Boreas app

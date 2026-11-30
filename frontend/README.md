@@ -4,7 +4,7 @@ This folder holds the public pages Boreas serves:
 
 - the task directory;
 - the status page that answers for an environment that is not running;
-- the privacy policy.
+- the privacy policy and the help page, mirrored from boreas-client's `public/legal/`.
 
 It is a SvelteKit 3 single-page app using Svelte 5 runes and Tailwind 4. adapter-static writes it into `../internal/web/public`, which the Go binary embeds.
 
@@ -29,7 +29,7 @@ The code follows Feature-Sliced Design: `app > pages > entities > shared`. A lay
 
 - `app/`: tokens (`tokens.css` maps the design system into Tailwind), base styles and the root layout.
 - `routes/`: thin SvelteKit routes, each rendering one page.
-- `pages/{directory,env-status,error,privacy}`: code that only one page uses stays in that page.
+- `pages/{directory,env-status,error,legal}`: code that only one page uses stays in that page.
 - `entities/{task,project,user}`: models and UI shared by several pages, including the live `directory` store, which refetches on the public SSE stream.
 - `shared/{api,lib,theme,ui}`: the API client, helpers, the theme and design-system components.
 

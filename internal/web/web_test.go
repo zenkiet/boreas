@@ -25,11 +25,16 @@ func TestHandlerServesFilesAndFallsBackToShell(t *testing.T) {
 	}
 }
 
-func TestHandlerServesThePrerenderedPolicy(t *testing.T) {
-	rr := httptest.NewRecorder()
-	Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/legal/privacy", nil))
-	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "Bora&#39;s voice") {
-		t.Fatalf("status=%d, want the prerendered policy, not the shell (run 'make frontend')", rr.Code)
+func TestHandlerServesThePrerenderedLegalPages(t *testing.T) {
+	for path, want := range map[string]string{
+		"/legal/privacy": "Bora&#39;s voice",
+		"/legal/help":    "Connecting to a server",
+	} {
+		rr := httptest.NewRecorder()
+		Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), want) {
+			t.Fatalf("%s: status=%d, want the prerendered page, not the shell (run 'make frontend')", path, rr.Code)
+		}
 	}
 }
 
