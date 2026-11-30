@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.37.0 - 2026-11-30
+#### 🚀 Features
+- (**directory**) ✨ publish the app's help page at /legal/help - (1c099fa) - Zen Kiet
+
+- - -
+
 ## v1.36.3 - 2026-11-23
 #### 🎨 Styles & Formatting
 - (**ui**) 💄 polish the directory UI - (13080b9) - *zenkiet*
