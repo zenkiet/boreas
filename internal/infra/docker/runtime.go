@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -51,16 +52,44 @@ func (r *Runtime) EnsureNetwork(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("list docker networks: %w", err)
 	}
-	for _, n := range networks {
-		if n.Name == r.network {
-			return nil
+	if !slices.ContainsFunc(networks, func(n network.Summary) bool { return n.Name == r.network }) {
+		_, err = r.client.NetworkCreate(ctx, r.network, network.CreateOptions{Driver: "bridge", Labels: map[string]string{"managed-by": "boreas"}})
+		if err != nil && !errdefs.IsConflict(err) {
+			return fmt.Errorf("create docker network %q: %w", r.network, err)
 		}
 	}
-	_, err = r.client.NetworkCreate(ctx, r.network, network.CreateOptions{Driver: "bridge", Labels: map[string]string{"managed-by": "boreas"}})
-	if err != nil && !errdefs.IsConflict(err) {
-		return fmt.Errorf("create docker network %q: %w", r.network, err)
-	}
 	return nil
+}
+
+// JoinNetwork puts Boreas's own container on the task network: Compose prefixes the networks it creates,
+// and Docker keeps bridge networks apart, so tasks would be out of reach.
+func (r *Runtime) JoinNetwork(ctx context.Context) error {
+	host, err := os.Hostname()
+	if err != nil {
+		return fmt.Errorf("read hostname: %w", err)
+	}
+	return r.join(ctx, host)
+}
+
+func (r *Runtime) join(ctx context.Context, host string) error {
+	self, err := r.client.ContainerInspect(ctx, host)
+	// Not a container at all, or a short hostname that prefixes several container IDs.
+	if errdefs.IsNotFound(err) || errdefs.IsInvalidParameter(err) {
+		return nil
+	}
+	if err != nil {
+		return mapError("inspect own container", err)
+	}
+	// A container's hostname defaults to its short ID; a container that only shares the name is someone else's.
+	if self.Config == nil || self.Config.Hostname != host ||
+		self.NetworkSettings != nil && self.NetworkSettings.Networks[r.network] != nil {
+		return nil
+	}
+	// Host, none and container: networking cannot be connected to another network.
+	if hc := self.HostConfig; hc != nil && (hc.NetworkMode.IsHost() || hc.NetworkMode.IsNone() || hc.NetworkMode.IsContainer()) {
+		return nil
+	}
+	return mapError("join network "+r.network, r.client.NetworkConnect(ctx, r.network, self.ID, nil))
 }
 
 // EnsureRestartPolicy moves containers made under an older policy onto the current one; Docker fixes it at creation.

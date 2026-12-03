@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,6 +87,47 @@ func TestEnsureRestartPolicyMovesOlderContainers(t *testing.T) {
 	}
 	if got := info.HostConfig.RestartPolicy.Name; got != "unless-stopped" {
 		t.Fatalf("policy %q, want unless-stopped", got)
+	}
+}
+
+// Compose prefixes the network it creates, so Boreas joins the task network itself, and only with its own container.
+func TestJoinAttachesOnlyItsOwnContainer(t *testing.T) {
+	r := newRuntime(t)
+	ctx := context.Background()
+	// A unique name, so a killed run cannot leave a container that blocks the next one.
+	name := fmt.Sprintf("boreas-test-self-%d", time.Now().UnixNano())
+	created, err := r.client.ContainerCreate(ctx, &container.Config{Image: testImage}, &container.HostConfig{},
+		&network.NetworkingConfig{}, nil, name)
+	if err != nil {
+		t.Fatalf("seed container: %v", err)
+	}
+	t.Cleanup(func() { _ = r.Remove(context.Background(), created.ID) })
+	isolated, err := r.client.ContainerCreate(ctx, &container.Config{Image: testImage},
+		&container.HostConfig{NetworkMode: "none"}, &network.NetworkingConfig{}, nil, name+"-none")
+	if err != nil {
+		t.Fatalf("seed container: %v", err)
+	}
+	t.Cleanup(func() { _ = r.Remove(context.Background(), isolated.ID) })
+	joined := func() bool {
+		info, err := r.client.ContainerInspect(ctx, created.ID)
+		if err != nil {
+			t.Fatalf("inspect: %v", err)
+		}
+		return info.NetworkSettings.Networks[r.network] != nil
+	}
+
+	for _, host := range []string{"boreas-test-no-such-container", name, isolated.ID[:12]} {
+		if err := r.join(ctx, host); err != nil || joined() {
+			t.Fatalf("join(%q) must do nothing, got err=%v", host, err)
+		}
+	}
+	for range 2 {
+		if err := r.join(ctx, created.ID[:12]); err != nil {
+			t.Fatalf("join: %v", err)
+		}
+	}
+	if !joined() {
+		t.Fatal("the container is not on the task network")
 	}
 }
 
