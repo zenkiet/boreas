@@ -1,10 +1,12 @@
 <script lang="ts">
 	import Kanban from '@lucide/svelte/icons/kanban';
 	import List from '@lucide/svelte/icons/list';
+
 	import { StatusGlyph } from '#entities/task';
 	import { DEV_STATUSES, DEV_STATUS_LABEL, devCount } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { Count, roving, scrollHints, Segmented } from '#shared/ui';
+
 	import type { GroupBy } from '../model/groups.ts';
 	import { replaceWith, urlState } from '../model/url-state.ts';
 

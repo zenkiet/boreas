@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+
 	import { highlight } from '../model/search.ts';
 
 	let { text, needle }: { text: string; needle: string } = $props();

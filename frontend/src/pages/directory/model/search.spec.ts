@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import type { DirectoryTask } from '#shared/api';
+
 import { highlight, matches, needleOf } from './search.ts';
 
 const task = (more: Partial<DirectoryTask> = {}): DirectoryTask => ({

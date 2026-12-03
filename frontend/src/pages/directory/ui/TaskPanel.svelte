@@ -2,8 +2,10 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { on } from 'svelte/events';
 	import { MediaQuery } from 'svelte/reactivity';
+
 	import type { DirectoryTask } from '#shared/api';
 	import { closeTopLayer } from '#shared/ui';
+
 	import PanelBar from './PanelBar.svelte';
 	import PanelDetails from './PanelDetails.svelte';
 	import PanelHero from './PanelHero.svelte';

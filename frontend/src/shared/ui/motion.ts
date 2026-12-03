@@ -51,7 +51,7 @@ export const closeTopLayer = (dialog: HTMLDialogElement) => {
 	const settled = Promise.allSettled(
 		dialog.getAnimations({ subtree: true }).map(({ finished }) => finished)
 	);
-	Promise.race([settled, new Promise((done) => setTimeout(done, 2000))]).then(() => {
+	void Promise.race([settled, new Promise((done) => setTimeout(done, 2000))]).then(() => {
 		if (!dialog.hasAttribute('data-closing')) return;
 		dialog.removeAttribute('data-closing');
 		dialog.close();
@@ -71,7 +71,7 @@ export const viewTransition = (
 			resolve();
 			await complete;
 		};
-		document
+		void document
 			.startViewTransition(type && typed() ? { update, types: [type] } : update)
 			.finished.finally(() => (crossfading = false));
 	});

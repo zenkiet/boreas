@@ -1,10 +1,12 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { onNavigate } from '$app/navigation';
+	import type { Snippet } from 'svelte';
+
 	import { directory } from '#entities/task';
 	import { taskKey } from '#shared/api';
 	import { ThemeToggle } from '#shared/theme';
 	import { Brand, viewTransition } from '#shared/ui';
+
 	import { closeTask, directionOf, switchesView, urlState } from '../model/url-state.ts';
 	import DirectoryStates from './DirectoryStates.svelte';
 	import Sidebar from './Sidebar.svelte';

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import Lock from '@lucide/svelte/icons/lock';
-	import type { DirectoryTask } from '#shared/api';
-	import { plural, stamp } from '#shared/lib';
+
 	import { directory, PipelineRows } from '#entities/task';
 	import { Avatar } from '#entities/user';
+	import type { DirectoryTask } from '#shared/api';
+	import { plural, stamp } from '#shared/lib';
 
 	let { task }: { task: DirectoryTask } = $props();
 

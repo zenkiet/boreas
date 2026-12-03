@@ -4,6 +4,7 @@
 	import type { DirectoryTask } from '#shared/api';
 	import { plural } from '#shared/lib';
 	import { flash, move, rise } from '#shared/ui';
+
 	import { groupTasks } from '../model/groups.ts';
 	import { urlState } from '../model/url-state.ts';
 	import GroupHead from './GroupHead.svelte';

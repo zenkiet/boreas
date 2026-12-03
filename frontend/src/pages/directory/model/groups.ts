@@ -1,6 +1,7 @@
 import { DEV_STATUSES, DEV_STATUS_LABEL } from '#shared/api';
 import type { DevStatus, DirectoryTask, PublicTask } from '#shared/api';
 import { byName } from '#shared/lib';
+
 import { isUnassigned, NONE } from './scope.ts';
 
 export type GroupBy = 'status' | 'project' | 'person';

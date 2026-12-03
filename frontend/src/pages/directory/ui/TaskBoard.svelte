@@ -4,6 +4,7 @@
 	import type { DirectoryTask } from '#shared/api';
 	import { plural } from '#shared/lib';
 	import { Count, move, rise } from '#shared/ui';
+
 	import { columns } from '../model/groups.ts';
 	import { urlState } from '../model/url-state.ts';
 	import BoardCard from './BoardCard.svelte';

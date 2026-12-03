@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
-	import { page } from '$app/state';
+
+	import { StatusBadge } from '#entities/task';
 	import { appUrl, taskKey } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { CopyButton } from '#shared/ui';
-	import { StatusBadge } from '#entities/task';
+
 	import ContainerFlag from './ContainerFlag.svelte';
 
 	let { task, heading }: { task: DirectoryTask; heading: string } = $props();

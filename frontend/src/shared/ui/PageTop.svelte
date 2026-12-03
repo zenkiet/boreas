@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+
 	import { ThemeToggle } from '#shared/theme';
+
 	import Brand from './Brand.svelte';
 </script>
 

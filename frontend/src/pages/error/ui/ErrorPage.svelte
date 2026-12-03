@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Compass from '@lucide/svelte/icons/compass';
 	import List from '@lucide/svelte/icons/list';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+
 	import { StatusPage } from '#shared/ui';
 
 	const title = $derived(

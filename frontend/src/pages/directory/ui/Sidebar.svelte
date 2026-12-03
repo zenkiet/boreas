@@ -1,11 +1,13 @@
 <script lang="ts">
 	import List from '@lucide/svelte/icons/list';
+
 	import { directory, StatusGlyph } from '#entities/task';
 	import { Avatar } from '#entities/user';
 	import { devCount } from '#shared/api';
 	import { plural } from '#shared/lib';
 	import { ThemeToggle } from '#shared/theme';
 	import { Brand, Skeleton } from '#shared/ui';
+
 	import { people } from '../model/groups.ts';
 	import { isUnassigned, NONE } from '../model/scope.ts';
 	import { hrefWith, urlState } from '../model/url-state.ts';

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import type { DirectoryTask, PublicProject, TaskStatus } from '#shared/api';
+
 import { closestMatches, copyOf, findTask, kindOf } from './kind.ts';
 
 const task = (slug: string, name: string, status: TaskStatus = 'running'): DirectoryTask => ({

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Skeleton } from '#shared/ui';
+
 	import { AREA, CARD, HEAD, HEAD_SIDE, HEAD_TEXT, ROW, ROWS } from './layout.ts';
 
 	const CHIPS = [58, 96, 118, 82];

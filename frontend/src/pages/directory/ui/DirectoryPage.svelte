@@ -2,6 +2,7 @@
 	import { directory } from '#entities/task';
 	import { bySeverity } from '#shared/api';
 	import { rise } from '#shared/ui';
+
 	import { headingOf, inScope } from '../model/scope.ts';
 	import { matches, needleOf } from '../model/search.ts';
 	import { urlState } from '../model/url-state.ts';

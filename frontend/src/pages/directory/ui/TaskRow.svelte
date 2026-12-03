@@ -1,10 +1,12 @@
 <script lang="ts">
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+
 	import { ProjectTag } from '#entities/project';
 	import { directory, PipeLabel, pipelineOf, StatusGlyph } from '#entities/task';
 	import { appUrl, DEV_STATUS_LABEL, taskKey } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { ago } from '#shared/lib';
+
 	import { openTask, urlState } from '../model/url-state.ts';
 	import ContainerFlag from './ContainerFlag.svelte';
 	import Highlight from './Highlight.svelte';

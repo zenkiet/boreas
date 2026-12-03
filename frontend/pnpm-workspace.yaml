@@ -1,8 +1,6 @@
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - prettier@3.9.7
-  - globals@17.14.0
   - svelte-check@4.7.8
   - '@tailwindcss/node@4.3.5'
   - '@tailwindcss/oxide-android-arm64@4.3.5'
@@ -20,18 +18,7 @@ minimumReleaseAgeExclude:
   - '@tailwindcss/oxide@4.3.5'
   - '@tailwindcss/vite@4.3.5'
   - tailwindcss@4.3.5
-  - eslint-plugin-svelte@3.24.1
-  - '@lucide/svelte@1.74.0 || 1.77.0'
-  - '@typescript-eslint/eslint-plugin@8.73.0'
-  - '@typescript-eslint/parser@8.73.0'
-  - '@typescript-eslint/project-service@8.73.0'
-  - '@typescript-eslint/scope-manager@8.73.0'
-  - '@typescript-eslint/tsconfig-utils@8.73.0'
-  - '@typescript-eslint/type-utils@8.73.0'
-  - '@typescript-eslint/types@8.73.0'
-  - '@typescript-eslint/typescript-estree@8.73.0'
-  - '@typescript-eslint/utils@8.73.0'
-  - '@typescript-eslint/visitor-keys@8.73.0'
+  - '@lucide/svelte@1.74.0 || 1.77.0 || 1.80.0'
   - marked@18.2.1
-  - typescript-eslint@8.73.0
-  - svelte@5.59.1
+  - svelte@5.59.1 || 5.59.2
+  - '@sveltejs/kit@3.4.1'

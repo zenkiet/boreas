@@ -1,9 +1,11 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
+
 	import { directory, StatusGlyph } from '#entities/task';
 	import { Avatar } from '#entities/user';
 	import { Count } from '#shared/ui';
+
 	import type { TaskGroup } from '../model/groups.ts';
 	import { hrefWith, urlState } from '../model/url-state.ts';
 	import ProjectMark from './ProjectMark.svelte';

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion, Tween } from 'svelte/motion';
+
 	import { T } from './motion.ts';
 
 	let { value }: { value: number } = $props();

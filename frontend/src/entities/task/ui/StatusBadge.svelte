@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { DEV_STATUS_LABEL } from '#shared/api';
 	import type { DevStatus } from '#shared/api';
+
 	import StatusGlyph from './StatusGlyph.svelte';
 
 	let { status }: { status: DevStatus } = $props();

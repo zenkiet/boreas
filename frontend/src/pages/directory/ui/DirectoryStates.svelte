@@ -3,8 +3,10 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Search from '@lucide/svelte/icons/search';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
 	import { directory } from '#entities/task';
 	import { EmptyState } from '#shared/ui';
+
 	import { NONE } from '../model/scope.ts';
 	import { hrefWith, urlState } from '../model/url-state.ts';
 	import { CARD, HEAD, HEAD_TEXT, TITLE } from './layout.ts';

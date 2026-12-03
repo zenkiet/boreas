@@ -1,6 +1,6 @@
+import { browser } from '$app/env';
 import { on } from 'svelte/events';
 import { MediaQuery } from 'svelte/reactivity';
-import { browser } from '$app/env';
 
 type Mode = 'light' | 'dark';
 

@@ -4,8 +4,10 @@
 
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+
 	import { directory } from '#entities/task';
 	import { Count, roving, scrollHints } from '#shared/ui';
+
 	import { showProject, urlState } from '../model/url-state.ts';
 
 	const chips = $derived([

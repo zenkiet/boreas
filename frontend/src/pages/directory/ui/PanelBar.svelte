@@ -2,10 +2,12 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import X from '@lucide/svelte/icons/x';
+
 	import { taskKey } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
-	import ProjectMark from './ProjectMark.svelte';
+
 	import { hrefWith, switchTask } from '../model/url-state.ts';
+	import ProjectMark from './ProjectMark.svelte';
 
 	let { task, onclose }: { task: DirectoryTask; onclose: () => void } = $props();
 

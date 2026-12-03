@@ -1,6 +1,7 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import type { ResolvedPathname } from '$app/types';
+	import type { Snippet } from 'svelte';
+
 	import { Count } from '#shared/ui';
 
 	let {

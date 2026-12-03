@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { bySeverity, flattenTasks, listProjects, taskKey } from './directory.ts';
 
 const payload = {

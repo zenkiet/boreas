@@ -1,15 +1,17 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Compass from '@lucide/svelte/icons/compass';
 	import List from '@lucide/svelte/icons/list';
 	import Power from '@lucide/svelte/icons/power';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+
+	import { directory } from '#entities/task';
 	import type { TaskStatus } from '#shared/api';
 	import { PageTop, Skeleton, StatusPage } from '#shared/ui';
-	import { directory } from '#entities/task';
+
 	import { closestMatches, copyOf, findTask, kindOf } from '../model/kind.ts';
 	import ClosestMatches from './ClosestMatches.svelte';
 	import RetryRing from './RetryRing.svelte';

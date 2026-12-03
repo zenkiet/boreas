@@ -1,8 +1,10 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
+
 import { DEV_STATUSES } from '#shared/api';
 import type { DevStatus } from '#shared/api';
+
 import type { GroupBy } from './groups.ts';
 
 type Patch = Partial<Record<'person' | 'q' | 'status' | 'group' | 'view' | 'task', string>>;
@@ -58,14 +60,14 @@ export const showProject = (project: string) => go({ person: '' }, project, { re
 let pushed = '';
 
 export const openTask = (key: string) => {
-	go({ task: key }, urlState.project, { reset: false }).then(() => {
+	void go({ task: key }, urlState.project, { reset: false }).then(() => {
 		pushed = page.url.href;
 	});
 };
 
 export const switchTask = (key: string) => {
 	const own = pushed === page.url.href;
-	replaceWith({ task: key }).then(() => {
+	void replaceWith({ task: key }).then(() => {
 		if (own) pushed = page.url.href;
 	});
 };

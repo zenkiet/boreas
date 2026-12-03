@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Moon from '@lucide/svelte/icons/moon';
 	import Sun from '@lucide/svelte/icons/sun';
+
 	import { theme } from './theme.svelte.ts';
 
 	const label = $derived(

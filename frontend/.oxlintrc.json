@@ -1,0 +1,126 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "unicorn", "oxc"],
+	"categories": {
+		"correctness": "error"
+	},
+	"env": {
+		"builtin": true
+	},
+	"ignorePatterns": ["static/**"],
+	"options": {
+		"typeAware": true
+	},
+	"rules": {
+		"no-case-declarations": "error",
+		"no-empty": "error",
+		"no-fallthrough": "error",
+		"no-prototype-builtins": "error",
+		"no-regex-spaces": "error",
+		"no-unexpected-multiline": "error",
+		"preserve-caught-error": "error",
+		"no-array-constructor": "error",
+		"no-var": "error",
+		"prefer-const": "error",
+		"prefer-rest-params": "error",
+		"prefer-spread": "error",
+		"typescript/ban-ts-comment": "error",
+		"typescript/no-empty-object-type": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/no-namespace": "error",
+		"typescript/no-require-imports": "error",
+		"typescript/no-unnecessary-type-constraint": "error",
+		"typescript/no-unsafe-function-type": "error",
+		"no-empty-function": "error",
+		"typescript/adjacent-overload-signatures": "error",
+		"typescript/array-type": "error",
+		"typescript/ban-tslint-comment": "error",
+		"typescript/class-literal-property-style": "error",
+		"typescript/consistent-generic-constructors": "error",
+		"typescript/consistent-indexed-object-style": "error",
+		"typescript/consistent-type-assertions": "error",
+		"typescript/consistent-type-definitions": "error",
+		"typescript/no-confusing-non-null-assertion": "error",
+		"typescript/no-inferrable-types": "error",
+		"typescript/prefer-for-of": "error",
+		"typescript/prefer-function-type": "error",
+		"typescript/no-deprecated": "error",
+		"typescript/no-misused-promises": "error",
+		"typescript/switch-exhaustiveness-check": [
+			"error",
+			{
+				"considerDefaultExhaustiveForUnions": true
+			}
+		],
+		"typescript/no-floating-promises": [
+			"error",
+			{
+				"allowForKnownSafeCalls": [
+					{
+						"from": "package",
+						"package": "node:test",
+						"name": ["describe", "suite", "test", "it"]
+					}
+				]
+			}
+		]
+	},
+	"overrides": [
+		{
+			"files": ["src/shared/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^#(app|pages|entities)/",
+								"message": "shared imports only from shared."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["src/entities/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^#(app|pages|entities)/",
+								"message": "Import only from lower layers."
+							},
+							{
+								"regex": "^\\.\\./\\.\\./",
+								"message": "Stay inside the slice; reach other slices through their alias."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": ["src/pages/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^#(app|pages)/",
+								"message": "Import only from lower layers."
+							},
+							{
+								"regex": "^\\.\\./\\.\\./",
+								"message": "Stay inside the slice; reach other slices through their alias."
+							}
+						]
+					}
+				]
+			}
+		}
+	]
+}

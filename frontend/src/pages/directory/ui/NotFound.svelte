@@ -1,9 +1,11 @@
 <script lang="ts">
 	import Compass from '@lucide/svelte/icons/compass';
 	import List from '@lucide/svelte/icons/list';
+
 	import { directory } from '#entities/task';
 	import { plural } from '#shared/lib';
 	import { EmptyState } from '#shared/ui';
+
 	import { suggest } from '../model/scope.ts';
 	import { hrefWith } from '../model/url-state.ts';
 	import { CARD } from './layout.ts';

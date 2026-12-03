@@ -1,6 +1,8 @@
 <script lang="ts">
 	import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';
+
 	import type { PublicTask } from '#shared/api';
+
 	import { buildLine, deployLine } from '../model/pipeline.ts';
 	import PipeLabel from './PipeLabel.svelte';
 
