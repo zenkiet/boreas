@@ -1031,7 +1031,6 @@ type ProjectStore interface {
 }
 
 type NotificationStore interface {
-	Create(context.Context, Notification) (Notification, error)
 	List(ctx context.Context, userID uuid.UUID, admin bool, projectID, before *uuid.UUID, limit int) ([]Notification, error)
 	Get(ctx context.Context, userID uuid.UUID, admin bool, id uuid.UUID) (Notification, error)
 	MarkSeen(ctx context.Context, userID uuid.UUID, admin bool, ids []uuid.UUID) error
@@ -1058,8 +1057,8 @@ type CredentialStore interface {
 
 // RouteRegistry serves a task's container while it runs and its routes whether or not it does.
 type RouteRegistry interface {
-	Register(ctx context.Context, project, task, host string, port int) error
-	Unregister(ctx context.Context, project, task string) error
+	Register(project, task, host string, port int) error
+	Unregister(project, task string)
 	SetRoutes(project, task string, routes []Route)
 	SetLock(project, task, hash string)
 	Check(context.Context, Route) RouteCheck

@@ -581,7 +581,7 @@ func TestBoraScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	event := func(project core.Project, task, title string) core.Notification {
-		n, _ := svc.notifications.Create(ctx, core.Notification{ProjectID: project.ID, Project: project.Slug, TaskName: task, Type: "deploy_failed", Title: title, Body: "boom"})
+		n, _ := svc.notifications.(*fakeNotificationStore).Create(ctx, core.Notification{ProjectID: project.ID, Project: project.Slug, TaskName: task, Type: "deploy_failed", Title: title, Body: "boom"})
 		return n
 	}
 	alert := event(shop, "web", "Deploy failed")

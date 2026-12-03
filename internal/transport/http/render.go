@@ -29,7 +29,7 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func writeBadRequest(w http.ResponseWriter) {
-	writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+	writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid request body"})
 }
 
 // reply builds v before checking err, so v must be safe to build from zero values.
@@ -49,7 +49,7 @@ func writeServiceError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	case http.StatusInternalServerError:
 		logger.Error("http transport", "error", err)
 	}
-	writeJSON(w, status, map[string]string{"error": message})
+	writeJSON(w, status, errorResponse{Error: message})
 }
 
 func errorStatus(err error) (status int, message string) {

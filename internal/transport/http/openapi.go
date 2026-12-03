@@ -71,7 +71,7 @@ func requiredFromOmitEmpty(params jsonschema.InterceptPropParams) error {
 
 func schemaName(_ reflect.Type, defaultName string) string {
 	name := defaultName
-	for _, prefix := range []string{"Httptransport", "Http", "Core", "Uuid"} {
+	for _, prefix := range []string{"Http", "Core", "Uuid"} {
 		name = strings.TrimPrefix(name, prefix)
 	}
 	name = strings.ReplaceAll(name, "ApiToken", "APIToken")

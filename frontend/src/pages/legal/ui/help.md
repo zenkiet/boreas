@@ -72,7 +72,7 @@ If notifications do not arrive:
 
 1. Check that the switch in Settings is still on.
 2. Check your device's system notification settings for Boreas.
-3. Confirm the server can reach Firebase and has push configured.
+3. Confirm the server has a push key and can reach the Boreas push service.
 4. Sign out and back in — this re-registers the device.
 
 Everything also appears in the **Activity** tab whether or not push is enabled.

@@ -229,9 +229,8 @@ func (s *AuthService) ChangePassword(ctx context.Context, user core.User, curren
 }
 
 func hashPassword(password string) (string, error) {
-	if len(password) < minPasswordLength {
-		return "", errors.Join(core.ErrInvalidInput,
-			fmt.Errorf("password must be at least %d characters", minPasswordLength))
+	if len(password) < minPasswordLength || len(password) > 72 {
+		return "", errors.Join(core.ErrInvalidInput, fmt.Errorf("password must be %d to 72 bytes", minPasswordLength))
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {

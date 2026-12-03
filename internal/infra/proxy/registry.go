@@ -82,7 +82,7 @@ func New(dialTimeout, responseHeaderTimeout time.Duration) *Registry {
 	return &Registry{sites: make(map[string]site), transport: transport, insecure: insecure}
 }
 
-func (r *Registry) Register(_ context.Context, project, task, host string, port int) error {
+func (r *Registry) Register(project, task, host string, port int) error {
 	if err := core.ValidateProjectSlug(project); err != nil {
 		return err
 	}
@@ -97,9 +97,8 @@ func (r *Registry) Register(_ context.Context, project, task, host string, port 
 	return nil
 }
 
-func (r *Registry) Unregister(_ context.Context, project, task string) error {
+func (r *Registry) Unregister(project, task string) {
 	r.update(project, task, func(s *site) { s.task = nil })
-	return nil
 }
 
 // SetRoutes replaces a task's routes; stored routes are already clean, so an unparsable one cannot occur.

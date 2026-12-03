@@ -41,9 +41,11 @@ const (
 	dialTimeout      = 5 * time.Second
 	responseTimeout  = 30 * time.Second
 	notifyTimeout    = 5 * time.Second
+	pushTimeout      = 30 * time.Second
 	startupTimeout   = 30 * time.Second
 	shutdownTimeout  = 10 * time.Second
 	planTimeout      = 5 * time.Minute
+	pushRelayURL     = "https://push.zenkiet.dev/v1/send"
 )
 
 var version = "dev"
@@ -51,7 +53,11 @@ var version = "dev"
 func main() {
 	logger := logging.New(os.Stdout)
 	slog.SetDefault(logger)
-	if err := run(logger); err != nil {
+	start := run
+	if len(os.Args) > 1 && os.Args[1] == "relay" {
+		start = relay
+	}
+	if err := start(logger); err != nil {
 		logger.Error("boreas stopped", "error", err)
 		os.Exit(1)
 	}
@@ -117,12 +123,9 @@ func run(logger *slog.Logger) error {
 	}
 	defer routes.CloseIdleConnections()
 
-	sender, err := fcm.New(cfg.FCM.Project, cfg.FCM.Keyfile, push.Tokens, push.DeleteTokens, logger)
-	if err != nil {
-		return err
-	}
+	sender := fcm.NewSender(pushRelayURL, cfg.PushKey, push.Tokens, push.DeleteTokens, logger)
 	teamSender := apprise.New(cfg.TeamNotifyURL(), notifyTimeout)
-	notify := notifier(notifications, events, sender, teamSender, logger)
+	notify := notifier(notifications.Create, events, sender.Send, teamSender.Send, logger)
 
 	projects := service.NewProjectService(projectStore, credentials, notifications, grants, taskStore, runtime.MakeFolder)
 	projects.Notify = notify
@@ -201,6 +204,23 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
+func relay(logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.FCM.Project == "" || len(cfg.PushClients) == 0 {
+		return errors.New("boreas relay needs BOREAS_FCM_PROJECT, BOREAS_FCM_KEYFILE and BOREAS_PUSH_CLIENTS")
+	}
+	client, err := fcm.New(cfg.FCM.Project, cfg.FCM.Keyfile, logger)
+	if err != nil {
+		return err
+	}
+	logger.Info("relaying push", "addr", cfg.ListenAddr(), "clients", len(cfg.PushClients))
+	server := &http.Server{Addr: cfg.ListenAddr(), Handler: fcm.Relay(client, cfg.PushClients, logger), ReadHeaderTimeout: 10 * time.Second}
+	return server.ListenAndServe()
+}
+
 // assistant logs each turn's cost, never its content.
 func assistant(a *llm.Assistant, logger *slog.Logger) func(context.Context, uuid.UUID, core.Ask) (string, []string, error) {
 	return func(ctx context.Context, user uuid.UUID, ask core.Ask) (string, []string, error) {
@@ -237,22 +257,30 @@ func (b *newest) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func notifier(store *pginfra.NotificationStore, events *httptransport.Hub, sender *fcm.Sender, team *apprise.Sender, logger *slog.Logger) func(context.Context, core.Notification) {
+func notifier(record func(context.Context, core.Notification) (core.Notification, error), events *httptransport.Hub,
+	push, team func(context.Context, core.Notification) error, logger *slog.Logger,
+) func(context.Context, core.Notification) {
 	return func(ctx context.Context, n core.Notification) {
+		ctx = context.WithoutCancel(ctx)
 		go func() {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyTimeout)
-			defer cancel()
-			if _, err := store.Create(ctx, n); err != nil {
-				logger.Error("record notification", "error", err)
-			}
+			deliver(ctx, notifyTimeout, "record notification", func(ctx context.Context, n core.Notification) error {
+				_, err := record(ctx, n)
+				return err
+			}, n, logger)
 			events.Publish() // the fleet's last deploy reads this row
-			if err := sender.Send(ctx, n); err != nil {
-				logger.Error("push notification", "error", err)
-			}
-			if err := team.Send(ctx, n); err != nil {
-				logger.Error("team notification", "error", err)
-			}
+			go deliver(ctx, pushTimeout, "push notification", push, n, logger)
+			deliver(ctx, notifyTimeout, "team notification", team, n, logger)
 		}()
+	}
+}
+
+func deliver(ctx context.Context, timeout time.Duration, what string, send func(context.Context, core.Notification) error,
+	n core.Notification, logger *slog.Logger,
+) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if err := send(ctx, n); err != nil {
+		logger.Error(what, "error", err)
 	}
 }
 

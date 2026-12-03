@@ -503,7 +503,7 @@ func (b *bora) projectSettings(ctx context.Context, in args) (string, error) {
 }
 
 func (b *bora) setTitle(_ context.Context, in args) (string, error) {
-	if title := truncate(oneLine(core.Redact(in.Title)), 60); b.title == "" && title != "" {
+	if title := clean(in.Title, 60); b.title == "" && title != "" {
 		b.title = title
 	}
 	return "done", nil

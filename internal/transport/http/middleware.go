@@ -22,7 +22,7 @@ func recoverPanic(logger *slog.Logger, next http.Handler) http.Handler {
 				logger.Error("panic serving request",
 					"method", r.Method, "path", r.URL.Path,
 					"panic", recovered, "stack", string(debug.Stack()))
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
+				writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error"})
 			}
 		}()
 		next.ServeHTTP(w, r)

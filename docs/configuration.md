@@ -55,11 +55,10 @@ Always set your own password before the first start.
 
 ### Notifications
 
-| Variable             | Default | What it does                                                                 |
-| -------------------- | ------- | ---------------------------------------------------------------------------- |
-| `BOREAS_NOTIFY_URL`  | none    | The Apprise address, ending in `/notify`; Boreas posts to `<address>/boreas`. Compose sets `http://boreas-noti:8000/notify` |
-| `BOREAS_FCM_PROJECT` | none    | The Firebase project ID for push notifications                               |
-| `BOREAS_FCM_KEYFILE` | none    | The path to the Firebase service account key file, read once at startup. Compose sets it when `BOREAS_FCM_PROJECT` is set |
+| Variable            | Default | What it does                                                                 |
+| ------------------- | ------- | ---------------------------------------------------------------------------- |
+| `BOREAS_NOTIFY_URL` | none    | The Apprise address, ending in `/notify`; Boreas posts to `<address>/boreas`. Compose sets `http://boreas-noti:8000/notify` |
+| `BOREAS_PUSH_KEY`   | none    | Your server's key for the Boreas push service; without it, there is no push  |
 
 See [Notifications](notifications.md) for both channels.
 
@@ -106,7 +105,6 @@ Required combinations (incomplete groups prevent startup):
 - `BOREAS_AI_BASE_URL` and `BOREAS_AI_MODEL`; without them, Bora is off.
 - `BOREAS_SOURCEBOT_URL` and `BOREAS_SOURCEBOT_API_KEY`; without them, Bora
   cannot read code.
-- `BOREAS_FCM_PROJECT` and `BOREAS_FCM_KEYFILE`; without them, there is no push.
 - `BOREAS_S3_ENDPOINT` needs `BOREAS_S3_BUCKET` and both keys; without file
   storage, avatars and images are off.
 - `BOREAS_LIBREDESK_URL` and `BOREAS_LIBREDESK_INBOX`; without them, there is
@@ -125,7 +123,6 @@ The Compose file reads a few variables of its own, from the same `.env` file:
 | `POSTGRES_PORT`    | `5432`                       | The port on the host where PostgreSQL is published          |
 | `DATA_PATH`        | `./data`                     | The host folder for the database files                      |
 | `APPRISE_PATH`     | `./apprise`                  | The host folder for Apprise's configuration                 |
-| `FCM_KEYFILE_PATH` | `./apprise/fcm-keyfile.json` | The host path of the Firebase key file                      |
 | `RESTART_POLICY`   | `unless-stopped`             | The restart policy of the three Compose services            |
 
 - Set the PostgreSQL values before the first start: the database keeps the
