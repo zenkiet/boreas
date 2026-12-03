@@ -330,6 +330,7 @@ func TestCreateUserValidation(t *testing.T) {
 		"no username": {Email: "a@b.c", Password: "password123"},
 		"no email":    {Username: "x", Password: "password123"},
 		"short":       {Username: "x", Email: "a@b.c", Password: "short"},
+		"long":        {Username: "x", Email: "a@b.c", Password: strings.Repeat("a", 73)},
 		"bad role":    {Username: "x", Email: "a@b.c", Password: "password123", Role: "superuser"},
 	}
 	for name, in := range cases {

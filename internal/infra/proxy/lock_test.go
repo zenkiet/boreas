@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +23,7 @@ func TestRegistryLock(t *testing.T) {
 	registry := New(0, 0)
 	defer registry.CloseIdleConnections()
 	host, port := serverAddress(t, app.URL)
-	registry.Register(context.Background(), "p", "t", host, port)
+	registry.Register("p", "t", host, port)
 	registry.SetRoutes("p", "t", []core.Route{{Path: "/api", URL: app.URL}})
 	hash, _ := bcrypt.GenerateFromPassword([]byte("correct horse"), bcrypt.MinCost)
 	registry.SetLock("p", "t", string(hash))
@@ -66,9 +65,9 @@ func TestRegistryLock(t *testing.T) {
 		}
 	}
 
-	registry.Unregister(context.Background(), "p", "t")
+	registry.Unregister("p", "t")
 	registry.SetRoutes("p", "t", nil)
-	registry.Register(context.Background(), "p", "t", host, port)
+	registry.Register("p", "t", host, port)
 	if code := get("/p/t/", "").Code; code != http.StatusUnauthorized {
 		t.Fatalf("a stopped task came back open: %d", code)
 	}

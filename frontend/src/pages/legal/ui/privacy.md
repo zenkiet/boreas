@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 26 October 2026
+**Last updated:** 1 December 2026
 
 This policy explains what the **Boreas** app does with data. It is published by
 **Kiet Le**, an individual developer, who is the data controller for
@@ -8,10 +8,10 @@ the limited processing described here.
 
 ## The short version
 
-We run no servers. Boreas talks only to the server address you type in, and
-everything it stores stays on your device. Three exceptions are described
-below: push notifications go through Google, crash reports reach us through
-Google, and Bora's voice downloads its files from Hugging Face.
+Boreas talks only to the server address you type in, and everything it stores
+stays on your device. Three exceptions are described below: push notifications
+go through our push service and Google, crash reports reach us through Google,
+and Bora's voice downloads its files from Hugging Face.
 
 ## 1. What stays on your device
 
@@ -62,10 +62,12 @@ If you turn on notifications, the App registers with **Firebase Cloud
 Messaging**, a Google service, and receives a device push token. That token is
 sent to your Boreas server so it can deliver alerts to your device.
 
+- Your server composes each notification and sends it, with your device's push
+  token, to our push service, which passes it on to Google. Our push service
+  does not store notification content.
 - Google receives the push token and technical information about the device as
   part of operating the service. See Google's privacy policy at
   <https://policies.google.com/privacy>.
-- Notification content is composed by your server, not by us.
 - You can turn notifications off at any time in **Settings**, or in your
   device's system settings. Turning them off stops the registration.
 

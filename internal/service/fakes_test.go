@@ -632,14 +632,13 @@ func (f *fakeRoutes) Check(context.Context, core.Route) core.RouteCheck {
 	return core.RouteCheck{Status: 200}
 }
 
-func (f *fakeRoutes) Register(_ context.Context, project, task, ip string, _ int) error {
+func (f *fakeRoutes) Register(project, task, ip string, _ int) error {
 	f.registered[project+"/"+task] = ip
 	return nil
 }
 
-func (f *fakeRoutes) Unregister(_ context.Context, project, task string) error {
+func (f *fakeRoutes) Unregister(project, task string) {
 	delete(f.registered, project+"/"+task)
-	return nil
 }
 
 // fakeBoraStore ignores visibility, which the Postgres store tests cover.

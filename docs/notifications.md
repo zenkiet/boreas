@@ -1,8 +1,8 @@
 # Notifications
 
 Boreas tells the team when a build fails, a task is ready for testing or a plan
-needs input. Updates appear in the app feed, team chat through Apprise, or on
-devices through Firebase Cloud Messaging (FCM).
+needs input. Updates appear in the app feed, team chat through Apprise, or as
+push notifications on phones and in browsers.
 
 The feed works without external services; chat and push need administrator
 setup. API examples use [AUTH and JSON](getting-started.md#3-sign-in).
@@ -87,15 +87,18 @@ or preventing feed recording.
 
 ## Push to browsers and phones
 
-Administrators enable FCM; users then subscribe through the app:
+Push reaches the app through the Boreas push service, so your server needs no
+Firebase setup. Administrators enable it once; users then subscribe through the
+app:
 
-1. Create a Firebase service account key. Keep it private.
-2. Save it as `apprise/fcm-keyfile.json`, or set Compose's `FCM_KEYFILE_PATH`.
-3. Set `BOREAS_FCM_PROJECT` to the Firebase project ID and recreate the Boreas
-   service (`docker compose up -d boreas`). Compose mounts the key read-only
-   and sets `BOREAS_FCM_KEYFILE`. Outside Compose, set that variable yourself.
+1. Ask for a push key; the contact is on the help page your server publishes at
+   `/legal/help`. Each server gets its own key.
+2. Set `BOREAS_PUSH_KEY` to that key and recreate the Boreas service
+   (`docker compose up -d boreas`).
 
-An unreadable or invalid key stops startup. Each subscription chooses `events`:
+A key sends up to 500 notifications at once and 5 a second after that. Without
+a key, the app still registers devices, but your server sends no push. Each
+subscription chooses `events`:
 
 - `important` (default): failures and all updates addressed directly to its
   owner, including assignments and plan updates.

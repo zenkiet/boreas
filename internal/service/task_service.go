@@ -18,7 +18,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/zenkiet/boreas/internal/core"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type Config struct {
@@ -234,7 +233,7 @@ func (s *TaskService) Stop(ctx context.Context, slug, name string) (core.Task, e
 			return s.failTask(ctx, task, fmt.Errorf("stop container: %w", err))
 		}
 	}
-	_ = s.routes.Unregister(ctx, project.Slug, name)
+	s.routes.Unregister(project.Slug, name)
 	task.Status, task.ContainerIP, task.Error = core.StatusStopped, "", ""
 	if task, err = s.tasks.Update(ctx, task); err != nil {
 		return core.Task{}, fmt.Errorf("persist stopped task: %w", err)
@@ -255,7 +254,7 @@ func (s *TaskService) Restart(ctx context.Context, slug, name string) (core.Task
 	if err := s.pull(ctx, project, task.Image); err != nil {
 		return s.failTask(ctx, task, err)
 	}
-	_ = s.routes.Unregister(ctx, project.Slug, name)
+	s.routes.Unregister(project.Slug, name)
 	newID, recreateErr := s.runtime.Recreate(ctx, task.ContainerID, task.Spec(project.Slug))
 	if recreateErr != nil {
 		return s.failTask(ctx, task, fmt.Errorf("recreate container: %w", recreateErr))
@@ -277,7 +276,7 @@ func (s *TaskService) Delete(ctx context.Context, slug, name string) error {
 	if err != nil {
 		return err
 	}
-	_ = s.routes.Unregister(ctx, project.Slug, name)
+	s.routes.Unregister(project.Slug, name)
 	s.routes.SetRoutes(project.Slug, name, nil)
 	s.routes.SetLock(project.Slug, name, "")
 	if task.ContainerID != "" {
@@ -488,7 +487,7 @@ func (s *TaskService) update(ctx context.Context, task core.Task, project core.P
 		if err := s.runtime.Stop(ctx, task.ContainerID); err != nil {
 			return s.failTask(ctx, task, fmt.Errorf("stop for update: %w", err))
 		}
-		_ = s.routes.Unregister(ctx, project.Slug, task.Name)
+		s.routes.Unregister(project.Slug, task.Name)
 	}
 	if spec.Image != task.Image {
 		task.Revision = in.Revision
@@ -523,11 +522,7 @@ func passwordHash(password string) (string, error) {
 	if password == "" {
 		return "", nil
 	}
-	if len(password) < minPasswordLength || len(password) > 72 {
-		return "", errors.Join(core.ErrInvalidInput, fmt.Errorf("password must be %d to 72 characters", minPasswordLength))
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	return string(hash), err
+	return hashPassword(password)
 }
 
 // CheckRoute sends one request the way a route would, so an address can be tried before it is saved.
@@ -809,15 +804,15 @@ func (s *TaskService) Reconcile(ctx context.Context) error {
 			if inspectErr != nil {
 				task.Error = inspectErr.Error()
 			}
-			_ = s.routes.Unregister(ctx, slug, task.Name)
+			s.routes.Unregister(slug, task.Name)
 		} else {
 			task.Status, task.ContainerIP, task.Error = state.Status, state.IP, state.Error
 			if state.Status == core.StatusRunning && state.IP != "" {
-				if routeErr := s.routes.Register(ctx, slug, task.Name, state.IP, task.Port); routeErr != nil {
+				if routeErr := s.routes.Register(slug, task.Name, state.IP, task.Port); routeErr != nil {
 					joined = errors.Join(joined, fmt.Errorf("route %q/%q: %w", slug, task.Name, routeErr))
 				}
 			} else {
-				_ = s.routes.Unregister(ctx, slug, task.Name)
+				s.routes.Unregister(slug, task.Name)
 			}
 		}
 		if _, updateErr := s.tasks.Update(ctx, task); updateErr != nil {
@@ -883,7 +878,7 @@ func (s *TaskService) finishStart(ctx context.Context, task core.Task, slug stri
 	if err != nil {
 		return core.Task{}, fmt.Errorf("persist running task: %w", err)
 	}
-	if err := s.routes.Register(ctx, slug, updated.Name, updated.ContainerIP, updated.Port); err != nil {
+	if err := s.routes.Register(slug, updated.Name, updated.ContainerIP, updated.Port); err != nil {
 		return core.Task{}, fmt.Errorf("register route: %w", err)
 	}
 	return updated.Clone(), nil

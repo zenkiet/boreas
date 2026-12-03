@@ -388,7 +388,7 @@ func fallbackTitle(about core.BoraAbout, question string) string {
 	if subject := strings.Trim(about.Project+"/"+about.Task, "/"); subject != "" {
 		question = subject + ": " + question
 	}
-	return truncate(oneLine(core.Redact(question)), 80)
+	return clean(question, 80)
 }
 
 // sayer streams the line an answer opens with as one say event, ahead of the answer's deltas.

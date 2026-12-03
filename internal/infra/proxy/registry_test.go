@@ -35,7 +35,7 @@ func TestRegistryProxyPathHeadersAndHTML(t *testing.T) {
 	host, port := serverAddress(t, upstream.URL)
 	registry := New(0, 0)
 	defer registry.CloseIdleConnections()
-	if err := registry.Register(context.Background(), "team", "Task.1", host, port); err != nil {
+	if err := registry.Register("team", "Task.1", host, port); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,13 +56,13 @@ func TestRegistryProxyPathHeadersAndHTML(t *testing.T) {
 
 func TestRegistryRejectsInvalidNames(t *testing.T) {
 	registry := New(0, 0)
-	if err := registry.Register(context.Background(), "API", "task", "127.0.0.1", 80); err == nil {
+	if err := registry.Register("API", "task", "127.0.0.1", 80); err == nil {
 		t.Fatal("expected invalid project slug to be rejected")
 	}
-	if err := registry.Register(context.Background(), "api", "task", "127.0.0.1", 80); err == nil {
+	if err := registry.Register("api", "task", "127.0.0.1", 80); err == nil {
 		t.Fatal("expected reserved project slug to be rejected")
 	}
-	if err := registry.Register(context.Background(), "team", "bad name", "127.0.0.1", 80); err == nil {
+	if err := registry.Register("team", "bad name", "127.0.0.1", 80); err == nil {
 		t.Fatal("expected invalid task name to be rejected")
 	}
 }
@@ -75,7 +75,7 @@ func TestRegistryRedirectAndLocationRewrite(t *testing.T) {
 	defer upstream.Close()
 	host, port := serverAddress(t, upstream.URL)
 	registry := New(0, 0)
-	registry.Register(context.Background(), "team", "id", host, port)
+	registry.Register("team", "id", host, port)
 
 	r := httptest.NewRecorder()
 	registry.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/team/id?q=1", nil))
@@ -98,7 +98,7 @@ func TestRegistrySameTaskNameInDifferentProjects(t *testing.T) {
 		}))
 		t.Cleanup(upstream.Close)
 		host, port := serverAddress(t, upstream.URL)
-		registry.Register(context.Background(), project, "web", host, port)
+		registry.Register(project, "web", host, port)
 	}
 	get := func(path string) string {
 		r := httptest.NewRecorder()
@@ -108,9 +108,7 @@ func TestRegistrySameTaskNameInDifferentProjects(t *testing.T) {
 	if a, b := get("/alpha/web/"), get("/beta/web/"); a != "alpha" || b != "beta" {
 		t.Fatalf("alpha/web = %q, beta/web = %q", a, b)
 	}
-	if err := registry.Unregister(context.Background(), "alpha", "web"); err != nil {
-		t.Fatal(err)
-	}
+	registry.Unregister("alpha", "web")
 	if get("/beta/web/") != "beta" {
 		t.Fatal("unregistering alpha/web removed beta/web")
 	}
@@ -129,7 +127,7 @@ func TestRegistryLeavesNonHTMLAndEncodedHTMLAlone(t *testing.T) {
 		t.Cleanup(upstream.Close)
 		host, port := serverAddress(t, upstream.URL)
 		registry := New(0, 0)
-		registry.Register(context.Background(), "team", "id", host, port)
+		registry.Register("team", "id", host, port)
 		r := httptest.NewRecorder()
 		registry.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/team/id/", nil))
 		if r.Body.String() != payload {
@@ -165,7 +163,7 @@ func TestRegistryLeavesHTMLWithoutBaseAlone(t *testing.T) {
 	defer upstream.Close()
 	host, port := serverAddress(t, upstream.URL)
 	registry := New(0, 0)
-	registry.Register(context.Background(), "team", "id", host, port)
+	registry.Register("team", "id", host, port)
 	r := httptest.NewRecorder()
 	registry.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/team/id/ui/setup/", nil))
 	if r.Body.String() != page {
@@ -185,7 +183,7 @@ func TestRegistryInjectsTheDeviceShimForMobileTasks(t *testing.T) {
 	defer registry.CloseIdleConnections()
 	registry.Mobile = func(_ context.Context, project, task string) bool { return project == "shop" && task == "t1" }
 	for _, task := range []string{"t1", "t2"} {
-		if err := registry.Register(context.Background(), "shop", task, host, port); err != nil {
+		if err := registry.Register("shop", task, host, port); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -212,8 +210,8 @@ func TestRegistryConcurrentAccess(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			task := fmt.Sprintf("id-%d", i)
-			_ = registry.Register(context.Background(), "team", task, "127.0.0.1", 8000+i)
-			_ = registry.Unregister(context.Background(), "team", task)
+			_ = registry.Register("team", task, "127.0.0.1", 8000+i)
+			registry.Unregister("team", task)
 		}(i)
 		go func(i int) {
 			defer wg.Done()
@@ -290,7 +288,7 @@ func TestRegistryRoutes(t *testing.T) {
 		t.Fatalf("a route must answer while its task is stopped, got %q", got)
 	}
 	host, port := serverAddress(t, app.URL)
-	registry.Register(context.Background(), "p", "t", host, port)
+	registry.Register("p", "t", host, port)
 
 	for path, want := range map[string]string{
 		"/p/t/orders":           "app /orders",
@@ -334,7 +332,7 @@ func TestRegistryTaskNameIgnoresCase(t *testing.T) {
 	registry := New(0, 0)
 	defer registry.CloseIdleConnections()
 	host, port := serverAddress(t, app.URL)
-	registry.Register(context.Background(), "p", "bweb", host, port)
+	registry.Register("p", "bweb", host, port)
 
 	rr := serve(registry, httptest.NewRequest(http.MethodGet, "/p/BWEB/a%20b?x=1", nil))
 	if rr.Code != http.StatusTemporaryRedirect || rr.Header().Get("Location") != "/p/bweb/a%20b?x=1" {
@@ -352,7 +350,7 @@ func TestRegistryUnreachableRoute(t *testing.T) {
 	defer app.Close()
 	registry := New(0, 0)
 	host, port := serverAddress(t, app.URL)
-	registry.Register(context.Background(), "p", "t", host, port)
+	registry.Register("p", "t", host, port)
 	registry.SetRoutes("p", "t", []core.Route{{Path: "/down", URL: closed.URL}})
 
 	response := serve(registry, httptest.NewRequest(http.MethodGet, "/p/t/down/x", nil))

@@ -267,7 +267,7 @@ func TestFleetScopesTasksAndRoles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := svc.notifications.Create(ctx, core.Notification{
+	if _, err := svc.notifications.(*fakeNotificationStore).Create(ctx, core.Notification{
 		ProjectID: project.ID, TaskName: "web", Type: core.NotificationDeployed, Status: core.NotificationSuccess,
 	}); err != nil {
 		t.Fatal(err)
@@ -309,7 +309,7 @@ func TestDirectoryCarriesLastDeploys(t *testing.T) {
 	}
 	seedTask(t, tasks, core.Task{ProjectID: project.ID, Name: "web"})
 	seedTask(t, tasks, core.Task{ProjectID: project.ID, Name: "db"})
-	if _, err := svc.notifications.Create(ctx, core.Notification{
+	if _, err := svc.notifications.(*fakeNotificationStore).Create(ctx, core.Notification{
 		ProjectID: project.ID, TaskName: "web", Type: core.NotificationDeployed, Status: core.NotificationSuccess,
 	}); err != nil {
 		t.Fatal(err)
