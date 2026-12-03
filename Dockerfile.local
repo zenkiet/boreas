@@ -2,17 +2,20 @@ FROM node:26-alpine AS ui
 
 RUN npm install --global pnpm
 WORKDIR /src
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml frontend/.npmrc ./frontend/
+RUN --mount=type=cache,target=/pnpm-store pnpm -C frontend install --frozen-lockfile --store-dir /pnpm-store
 COPY frontend ./frontend
-RUN pnpm -C frontend install --frozen-lockfile && pnpm -C frontend build
+RUN pnpm -C frontend build
 
 FROM golang:alpine AS build
 
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 COPY --from=ui /src/internal/web/public ./internal/web/public
-RUN CGO_ENABLED=0 go build -o /boreas ./cmd/boreas
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+	CGO_ENABLED=0 go build -o /boreas ./cmd/boreas
 
 FROM alpine:latest
 
