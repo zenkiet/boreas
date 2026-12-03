@@ -2,7 +2,7 @@
 
 Boreas notifies your team when a deploy fails, a task is ready to test or Bora
 needs an answer. Notifications appear in the team app, in team chat through
-Apprise and as push notifications through Firebase.
+Apprise and as push notifications on phones and in browsers.
 
 ## What sends a notification
 
@@ -58,18 +58,16 @@ chat outage never fails a deploy.
 
 ## Push to phones and browsers
 
-Push notifications use Firebase Cloud Messaging (FCM). An administrator enables
-them once:
+Push notifications reach the team app through the Boreas push service, so your
+server needs no Firebase setup. An administrator enables them once:
 
-1. In Firebase, create a service account key (a JSON file). Keep it private.
-2. Save it as `apprise/fcm-keyfile.json`. If Boreas has already started without
-   it, Compose created an empty **folder** with that name: remove the folder
-   first (`sudo rmdir apprise/fcm-keyfile.json` on Linux).
-3. Add `BOREAS_FCM_PROJECT=<your Firebase project ID>` to `.env` and run
+1. Ask for a push key; the contact is under
+   [Report a problem](help.md#report-a-problem). Each server gets its own key.
+2. Add `BOREAS_PUSH_KEY=<your key>` to `.env` and run
    `docker compose up -d boreas`.
 
-If the key is missing or invalid, Boreas does not start; an `is a directory`
-error in its log means the folder from step 2 still exists.
+A key sends up to 500 notifications at once and 5 a second after that. Without
+a key, the team app still registers devices, but your server sends no push.
 
 Each person then turns push on under **Settings › Notifications** in the team
 app and chooses what to receive: **Failures and tasks assigned to you** (the

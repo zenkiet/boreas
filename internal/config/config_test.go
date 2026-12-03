@@ -65,6 +65,21 @@ func TestLoadRejectsPartialFCMConfig(t *testing.T) {
 	}
 }
 
+func TestLoadPushClients(t *testing.T) {
+	acme, globex := strings.Repeat("ab", 32), strings.Repeat("cd", 32)
+	t.Setenv("BOREAS_PUSH_CLIENTS", "acme="+acme+", globex="+globex)
+	cfg, err := Load()
+	if err != nil || len(cfg.PushClients) != 2 || cfg.PushClients[acme] != "acme" || cfg.PushClients[globex] != "globex" {
+		t.Fatalf("clients = %v, %v", cfg.PushClients, err)
+	}
+	for _, bad := range []string{"acme", "acme=" + strings.ToUpper(acme), "=" + acme, "acme=" + acme + ","} {
+		t.Setenv("BOREAS_PUSH_CLIENTS", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("%q must be rejected", bad)
+		}
+	}
+}
+
 func TestLoadLibredeskInbox(t *testing.T) {
 	const inbox = "550e8400-e29b-41d4-a716-446655440000"
 	t.Setenv("BOREAS_LIBREDESK_URL", "https://support.example.com/")

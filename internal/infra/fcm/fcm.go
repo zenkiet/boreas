@@ -1,4 +1,4 @@
-// Package fcm sends push straight to FCM HTTP v1, so tokens FCM has forgotten can be pruned.
+// Package fcm sends push through the relay, the one holder of the Firebase key.
 package fcm
 
 import (
@@ -24,22 +24,14 @@ const (
 	maxBody = 1000  // runes; FCM rejects a message over 4 KiB and failed-deploy bodies run long
 )
 
-// Sender is a no-op without a project, so push stays optional.
-type Sender struct {
+type Client struct {
 	url    string
 	client *http.Client
-	tokens func(context.Context, core.Notification) ([]string, error)
-	remove func(context.Context, []string) error
 	logger *slog.Logger
 }
 
 // New reads the keyfile once so a broken one stops startup instead of failing every send.
-func New(project, keyfile string, tokens func(context.Context, core.Notification) ([]string, error),
-	remove func(context.Context, []string) error, logger *slog.Logger,
-) (*Sender, error) {
-	if project == "" {
-		return &Sender{}, nil
-	}
+func New(project, keyfile string, logger *slog.Logger) (*Client, error) {
 	key, err := os.ReadFile(keyfile)
 	if err != nil {
 		return nil, fmt.Errorf("read FCM keyfile: %w", err)
@@ -49,66 +41,49 @@ func New(project, keyfile string, tokens func(context.Context, core.Notification
 	if err != nil {
 		return nil, fmt.Errorf("parse FCM keyfile: %w", err)
 	}
-	return &Sender{
+	return &Client{
 		url:    "https://fcm.googleapis.com/v1/projects/" + project + "/messages:send",
 		client: oauth2.NewClient(context.Background(), creds.TokenSource),
-		tokens: tokens, remove: remove, logger: logger,
+		logger: logger,
 	}, nil
 }
 
-// Send is best effort with no retry: the Activity feed already holds the record.
-func (s *Sender) Send(ctx context.Context, n core.Notification) error {
-	if s.url == "" {
-		return nil
-	}
-	tokens, err := s.tokens(ctx, n)
-	if err != nil {
-		return err
-	}
+func (c *Client) Deliver(ctx context.Context, tokens []string, n core.Notification) (gone []string, failed int) {
 	var (
-		mu     sync.Mutex
-		gone   []string
-		failed int
-		g      errgroup.Group
+		mu sync.Mutex
+		g  errgroup.Group
 	)
 	g.SetLimit(8)
 	for _, token := range tokens {
 		g.Go(func() error {
-			forgotten, err := s.post(ctx, token, n)
+			forgotten, err := c.post(ctx, token, n)
 			mu.Lock()
 			defer mu.Unlock()
 			if forgotten {
 				gone = append(gone, token)
 			} else if err != nil {
 				failed++
-				s.logger.Warn("push failed", "token", token[:min(8, len(token))], "error", err)
+				c.logger.Warn("push failed", "token", token[:min(8, len(token))], "error", err)
 			}
 			return nil
 		})
 	}
 	_ = g.Wait()
-	if len(gone) > 0 {
-		// a send that used up the whole timeout leaves its dead tokens to the next send.
-		if err := s.remove(ctx, gone); err != nil {
-			return err
-		}
-	}
-	s.logger.Info("push", "sent", len(tokens)-len(gone)-failed, "removed", len(gone), "failed", failed)
-	return nil
+	return gone, failed
 }
 
 // post reports whether FCM has forgotten the token.
-func (s *Sender) post(ctx context.Context, token string, n core.Notification) (bool, error) {
+func (c *Client) post(ctx context.Context, token string, n core.Notification) (bool, error) {
 	payload, err := json.Marshal(message(token, n, time.Now()))
 	if err != nil {
 		return false, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(payload))
 	if err != nil {
 		return false, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := s.client.Do(req)
+	resp, err := c.client.Do(req)
 	if err != nil {
 		return false, err
 	}

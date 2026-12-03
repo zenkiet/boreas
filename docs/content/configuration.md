@@ -78,10 +78,9 @@ repository, so always set your own password before the first start.
 
 ### Notifications
 
-`BOREAS_NOTIFY_URL` is the Apprise address. Push needs `BOREAS_FCM_PROJECT`, the
-Firebase project ID, together with `BOREAS_FCM_KEYFILE`, the path to the
-service account key; Compose sets the key path for you. See
-[Notifications](notifications.md) for the setup steps.
+`BOREAS_NOTIFY_URL` is the Apprise address. `BOREAS_PUSH_KEY` is your server's
+key for the Boreas push service. See [Notifications](notifications.md) for the
+setup steps.
 
 ### Bora
 
@@ -113,8 +112,8 @@ trusted domains. The directory then shows a live chat.
 
 The Compose file reads a few variables of its own from the same `.env`: `TZ`,
 `RESTART_POLICY`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
-`POSTGRES_PORT`, `DATA_PATH`, `APPRISE_PATH` and `FCM_KEYFILE_PATH`. Their
-defaults are in `docker-compose.yaml`.
+`POSTGRES_PORT`, `DATA_PATH` and `APPRISE_PATH`. Their defaults are in
+`docker-compose.yaml`.
 
 Set the PostgreSQL values before the first start, because the database keeps the
 password it was created with. To change the password later, change it inside the

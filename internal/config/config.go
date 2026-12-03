@@ -6,22 +6,27 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
 )
 
+var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 type Config struct {
-	Port      int
-	Postgres  PostgresConfig
-	Admin     AdminConfig
-	NotifyURL string
-	FCM       FCMConfig
-	AI        AIConfig
-	Sourcebot SourcebotConfig
-	S3        S3Config
-	Libredesk LibredeskConfig
+	Port        int
+	Postgres    PostgresConfig
+	Admin       AdminConfig
+	NotifyURL   string
+	PushKey     string
+	FCM         FCMConfig
+	PushClients map[string]string
+	AI          AIConfig
+	Sourcebot   SourcebotConfig
+	S3          S3Config
+	Libredesk   LibredeskConfig
 }
 
 type LibredeskConfig struct {
@@ -104,6 +109,7 @@ func Load() (*Config, error) {
 	setString("BOREAS_ADMIN_EMAIL", &cfg.Admin.Email)
 	setString("BOREAS_ADMIN_PASSWORD", &cfg.Admin.Password)
 	setString("BOREAS_NOTIFY_URL", &cfg.NotifyURL)
+	setString("BOREAS_PUSH_KEY", &cfg.PushKey)
 	setString("BOREAS_FCM_PROJECT", &cfg.FCM.Project)
 	setString("BOREAS_FCM_KEYFILE", &cfg.FCM.Keyfile)
 	setString("BOREAS_AI_BASE_URL", &cfg.AI.BaseURL)
@@ -120,6 +126,13 @@ func Load() (*Config, error) {
 	setString("BOREAS_LIBREDESK_URL", &cfg.Libredesk.URL)
 	setString("BOREAS_LIBREDESK_INBOX", &cfg.Libredesk.Inbox)
 	cfg.Libredesk.URL = strings.TrimSuffix(cfg.Libredesk.URL, "/")
+	if clients := os.Getenv("BOREAS_PUSH_CLIENTS"); clients != "" {
+		cfg.PushClients = map[string]string{}
+		for entry := range strings.SplitSeq(clients, ",") {
+			name, hash, _ := strings.Cut(strings.TrimSpace(entry), "=")
+			cfg.PushClients[hash] = name
+		}
+	}
 
 	if value, ok := os.LookupEnv("BOREAS_PORT"); ok {
 		port, err := strconv.Atoi(value)
@@ -153,6 +166,9 @@ func (c Config) validate() error {
 	if (c.FCM.Project == "") != (c.FCM.Keyfile == "") {
 		result = errors.Join(result, errors.New("BOREAS_FCM_PROJECT and BOREAS_FCM_KEYFILE must be set together"))
 	}
+	if !validPushClients(c.PushClients) {
+		result = errors.Join(result, errors.New("BOREAS_PUSH_CLIENTS must be comma-separated name=<SHA-256 hex of the key> pairs"))
+	}
 	if (c.Sourcebot.URL == "") != (c.Sourcebot.APIKey == "") {
 		result = errors.Join(result, errors.New("BOREAS_SOURCEBOT_URL and BOREAS_SOURCEBOT_API_KEY must be set together"))
 	}
@@ -166,6 +182,15 @@ func (c Config) validate() error {
 		result = errors.Join(result, errors.New("BOREAS_LIBREDESK_URL and BOREAS_LIBREDESK_INBOX (an inbox UUID) must be set together"))
 	}
 	return result
+}
+
+func validPushClients(clients map[string]string) bool {
+	for hash, name := range clients {
+		if name == "" || !sha256Hex.MatchString(hash) {
+			return false
+		}
+	}
+	return true
 }
 
 func (c Config) ListenAddr() string { return "0.0.0.0:" + strconv.Itoa(c.Port) }

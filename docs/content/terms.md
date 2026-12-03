@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated:** 27 September 2026
+**Last updated:** 1 December 2026
 
 These terms are an agreement between you and **Kiet Le**, an individual developer
 in Vietnam ("we", "us"), covering your use of the **Boreas** mobile and web
@@ -60,7 +60,8 @@ Those licenses, with the required notices, are listed in the App under
 ## 6. Third-party services
 
 To deliver push notifications, the App uses Firebase Cloud Messaging, operated
-by Google. What this means for your data is described in the **Privacy Policy**.
+by Google, through our push service. What this means for your data is described
+in the **Privacy Policy**.
 
 ## 7. No warranty
 

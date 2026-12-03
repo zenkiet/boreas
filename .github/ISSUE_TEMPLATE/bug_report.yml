@@ -97,4 +97,4 @@ body:
       description: OS, Docker Engine version, PostgreSQL version, and any non-default BOREAS_* configuration (names only, never values of secrets).
       placeholder: |
         Ubuntu 24.04, Docker 27.1, PostgreSQL 18
-        BOREAS_NOTIFY_URL set, BOREAS_FCM_* unset
+        BOREAS_NOTIFY_URL set, BOREAS_PUSH_KEY unset

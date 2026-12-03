@@ -2,6 +2,8 @@ package fcm
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -39,7 +41,7 @@ func TestMessagePriorityFollowsStatusAndBodyIsCapped(t *testing.T) {
 	}
 }
 
-func TestSendPrunesOnlyForgottenTokens(t *testing.T) {
+func TestDeliverReportsOnlyForgottenTokens(t *testing.T) {
 	replies := map[string]struct {
 		code int
 		body string
@@ -64,20 +66,48 @@ func TestSendPrunesOnlyForgottenTokens(t *testing.T) {
 	}))
 	defer server.Close()
 
-	tokens := append(slices.Collect(maps.Keys(replies)), "hang")
-	var removed []string
-	s := &Sender{
-		url: server.URL, client: server.Client(), logger: slog.New(slog.DiscardHandler),
-		tokens: func(context.Context, core.Notification) ([]string, error) { return tokens, nil },
-		remove: func(_ context.Context, gone []string) error { removed = gone; return nil },
-	}
+	c := &Client{url: server.URL, client: server.Client(), logger: slog.New(slog.DiscardHandler)}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := s.Send(ctx, core.Notification{}); err != nil {
-		t.Fatal(err)
+	gone, failed := c.Deliver(ctx, append(slices.Collect(maps.Keys(replies)), "hang"), core.Notification{})
+	slices.Sort(gone)
+	if !slices.Equal(gone, []string{"invalid", "mismatch", "unregistered"}) || failed != 3 {
+		t.Fatalf("gone %v, failed %d", gone, failed)
 	}
-	slices.Sort(removed)
-	if !slices.Equal(removed, []string{"invalid", "mismatch", "unregistered"}) {
-		t.Fatalf("removed %v", removed)
+}
+
+func TestSenderGoesThroughTheRelay(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Message struct{ Token string } }
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Message.Token == "dead" {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}`))
+		}
+	}))
+	defer upstream.Close()
+	logger := slog.New(slog.DiscardHandler)
+	sum := sha256.Sum256([]byte("secret"))
+	relay := httptest.NewServer(Relay(&Client{url: upstream.URL, client: upstream.Client(), logger: logger},
+		map[string]string{hex.EncodeToString(sum[:]): "acme"}, logger))
+	defer relay.Close()
+
+	tokens := append(slices.Repeat([]string{"live"}, 99), "dead")
+	var removed []string
+	send := func(key string) error {
+		return NewSender(relay.URL+"/v1/send", key,
+			func(context.Context, core.Notification) ([]string, error) { return tokens, nil },
+			func(_ context.Context, gone []string) error { removed = gone; return nil }, logger,
+		).Send(context.Background(), core.Notification{})
+	}
+	if err := send("secret"); err != nil || !slices.Equal(removed, []string{"dead"}) {
+		t.Fatalf("err %v, removed %v", err, removed)
+	}
+	if err := send("wrong"); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Fatalf("an unknown key must be refused, got %v", err)
+	}
+	tokens = slices.Repeat([]string{"live"}, maxTokens)
+	if err := send("secret"); err == nil || !strings.Contains(err.Error(), "429") {
+		t.Fatalf("a key past its burst must be held back, got %v", err)
 	}
 }

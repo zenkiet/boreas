@@ -44,6 +44,7 @@ const (
 	startupTimeout   = 30 * time.Second
 	shutdownTimeout  = 10 * time.Second
 	planTimeout      = 5 * time.Minute
+	pushRelayURL     = "https://push.zenkiet.dev/v1/send"
 )
 
 var version = "dev"
@@ -51,7 +52,11 @@ var version = "dev"
 func main() {
 	logger := logging.New(os.Stdout)
 	slog.SetDefault(logger)
-	if err := run(logger); err != nil {
+	start := run
+	if len(os.Args) > 1 && os.Args[1] == "relay" {
+		start = relay
+	}
+	if err := start(logger); err != nil {
 		logger.Error("boreas stopped", "error", err)
 		os.Exit(1)
 	}
@@ -120,10 +125,7 @@ func run(logger *slog.Logger) error {
 	}
 	defer routes.CloseIdleConnections()
 
-	sender, err := fcm.New(cfg.FCM.Project, cfg.FCM.Keyfile, push.Tokens, push.DeleteTokens, logger)
-	if err != nil {
-		return err
-	}
+	sender := fcm.NewSender(pushRelayURL, cfg.PushKey, push.Tokens, push.DeleteTokens, logger)
 	teamSender := apprise.New(cfg.TeamNotifyURL(), notifyTimeout)
 	notify := notifier(notifications, events, sender, teamSender, logger)
 
@@ -202,6 +204,23 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("HTTP server: %w", err)
 	}
 	return nil
+}
+
+func relay(logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.FCM.Project == "" || len(cfg.PushClients) == 0 {
+		return errors.New("boreas relay needs BOREAS_FCM_PROJECT, BOREAS_FCM_KEYFILE and BOREAS_PUSH_CLIENTS")
+	}
+	client, err := fcm.New(cfg.FCM.Project, cfg.FCM.Keyfile, logger)
+	if err != nil {
+		return err
+	}
+	logger.Info("relaying push", "addr", cfg.ListenAddr(), "clients", len(cfg.PushClients))
+	server := &http.Server{Addr: cfg.ListenAddr(), Handler: fcm.Relay(client, cfg.PushClients, logger), ReadHeaderTimeout: 10 * time.Second}
+	return server.ListenAndServe()
 }
 
 // assistant logs each turn's cost, never its content.
