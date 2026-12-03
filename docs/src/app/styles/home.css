@@ -1,0 +1,375 @@
+@layer components {
+	.loop-beam {
+		fill: none;
+		stroke: var(--app-accent);
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-dasharray: 18 200;
+		stroke-dashoffset: 18;
+		filter: drop-shadow(0 0 4px rgb(79 70 229 / 0.55));
+	}
+
+	.loop-steps::before,
+	.loop-steps::after {
+		content: '';
+		position: absolute;
+		border-radius: 999px;
+	}
+
+	.loop-steps::before {
+		inset-block: 1.375rem;
+		inset-inline-start: 0.5625rem;
+		width: 2px;
+		background: var(--app-line);
+	}
+
+	.loop-steps::after {
+		top: 0;
+		inset-inline-start: 0.4375rem;
+		width: 6px;
+		height: 2.5rem;
+		opacity: 0;
+		background: linear-gradient(transparent, var(--app-accent));
+	}
+
+	.caret {
+		display: inline-block;
+		width: 0.45em;
+		height: 1.1em;
+		margin-inline-start: 1px;
+		vertical-align: -0.15em;
+		background: currentColor;
+	}
+
+	.shine::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		translate: -110% 0;
+		background: linear-gradient(
+			100deg,
+			transparent 20%,
+			rgb(255 255 255 / 0.95) 50%,
+			transparent 80%
+		);
+	}
+
+	.pointer {
+		pointer-events: none;
+		transition: translate 0.9s cubic-bezier(0.5, 0.02, 0.2, 1);
+	}
+
+	.click-ring {
+		width: 1.625rem;
+		height: 1.625rem;
+		border: 2px solid var(--app-accent);
+		border-radius: 999px;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.preview {
+		opacity: 0;
+		scale: 0.6;
+		transform-origin: 30% 100%;
+		transition:
+			opacity 0.35s var(--ease-out),
+			scale 0.6s var(--ease-spring);
+	}
+
+	.preview[data-open='true'] {
+		opacity: 1;
+		scale: 1;
+	}
+
+	.toast {
+		translate: -50% 0;
+	}
+
+	.row-in {
+		display: grid;
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transition:
+			grid-template-rows 0.5s var(--ease-out),
+			opacity 0.4s var(--ease-out);
+	}
+
+	.row-in[data-on='true'] {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+
+	.row-in > * {
+		min-height: 0;
+	}
+
+	.pick {
+		transition:
+			translate 0.55s var(--ease-spring),
+			background-color 0.3s;
+	}
+
+	.reveal::after {
+		content: '';
+		position: absolute;
+		bottom: -0.5rem;
+		left: 0;
+		width: min(100%, 14rem);
+		height: 2px;
+		border-radius: 2px;
+		opacity: 0;
+		transform-origin: left;
+		pointer-events: none;
+		background: linear-gradient(90deg, transparent, #a5b4fc 40%, transparent);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.row-flash {
+		animation: row-flash 1.6s ease-out;
+	}
+
+	[data-play='on'] .strip {
+		animation: strip-drift 64s linear infinite;
+	}
+
+	[data-play='on'] .loop-wire {
+		stroke-dasharray: 240;
+		animation: loop-draw 0.7s var(--ease-out) var(--d) both;
+	}
+
+	[data-play='on'] .loop-dot {
+		animation: fade 0.3s ease-out var(--d) both;
+	}
+
+	[data-play='on'] .loop-node {
+		animation:
+			loop-pop 0.5s var(--ease-out) var(--d) both,
+			node-fire 7.2s linear calc(2.6s + var(--j) * 0.9s) infinite;
+	}
+
+	[data-play='on'] .loop-beam {
+		animation: loop-beam 7.2s linear calc(2.6s + var(--b) * 0.9s) infinite;
+	}
+
+	.loop-steps[data-play='on']::after {
+		opacity: 1;
+		animation: run-down 6.4s linear infinite;
+	}
+
+	.loop-steps[data-play='on'] .loop-step {
+		animation: step-lit 6.4s linear calc(var(--j) * 0.8s) infinite;
+	}
+
+	[data-play='on'] .live-dot {
+		animation: live-pulse 1.8s ease-in-out infinite;
+	}
+
+	.caret {
+		animation: blink 1s steps(1) infinite;
+	}
+
+	.shimmer {
+		color: transparent;
+		background: linear-gradient(
+				90deg,
+				var(--app-label-3) 0 35%,
+				var(--app-accent-line) 50%,
+				var(--app-label-3) 65% 100%
+			)
+			0 0 / 250% 100%;
+		background-clip: text;
+		animation: shimmer 1.3s linear infinite;
+	}
+
+	.shine::after {
+		animation: shine 0.9s var(--ease-out) both;
+	}
+
+	.click-ring {
+		animation: ring 0.6s ease-out both;
+	}
+
+	.arrive {
+		animation: arrive 0.45s var(--ease-out) both;
+	}
+
+	.pop {
+		animation: pop 0.6s var(--ease-spring) both;
+	}
+
+	.toast {
+		animation: toast 0.5s var(--ease-spring) both;
+	}
+
+	@supports ((animation-timeline: view()) and (animation-range: entry)) {
+		.reveal {
+			view-timeline: --heading block;
+			animation: wind-in linear both;
+			animation-timeline: --heading;
+			animation-range: entry 5% entry 90%;
+		}
+
+		.reveal::after {
+			animation: gust linear both;
+			animation-timeline: --heading;
+			animation-range: entry 40% cover 45%;
+		}
+	}
+}
+
+[data-play='off'] .spin {
+	animation-play-state: paused;
+}
+
+@keyframes strip-drift {
+	to {
+		translate: -50% 0;
+	}
+}
+
+@keyframes live-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+@keyframes row-flash {
+	0%,
+	20% {
+		background-color: var(--app-accent-soft);
+	}
+}
+
+@keyframes loop-draw {
+	from {
+		stroke-dashoffset: 240;
+	}
+}
+
+@keyframes loop-pop {
+	from {
+		opacity: 0;
+		scale: 0.86;
+	}
+}
+
+@keyframes node-fire {
+	0% {
+		border-color: var(--app-accent);
+		box-shadow:
+			0 0 0 4px var(--app-accent-soft),
+			0 1px 2px var(--app-cast-06);
+	}
+
+	10%,
+	100% {
+		border-color: var(--app-line);
+		box-shadow: 0 1px 2px var(--app-cast-06);
+	}
+}
+
+@keyframes loop-beam {
+	12.5%,
+	100% {
+		stroke-dashoffset: -100;
+	}
+}
+
+@keyframes run-down {
+	to {
+		top: calc(100% - 2.5rem);
+	}
+}
+
+@keyframes step-lit {
+	0% {
+		border-color: var(--app-accent-line);
+		background-color: var(--app-accent-soft);
+	}
+
+	12%,
+	100% {
+		border-color: var(--app-line);
+		background-color: #fff;
+	}
+}
+
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+@keyframes shimmer {
+	from {
+		background-position: 100% 0;
+	}
+
+	to {
+		background-position: -150% 0;
+	}
+}
+
+@keyframes shine {
+	to {
+		translate: 110% 0;
+	}
+}
+
+@keyframes ring {
+	from {
+		opacity: 0.9;
+		scale: 0.3;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1.5;
+	}
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+		translate: 0 8px;
+	}
+}
+
+@keyframes pop {
+	from {
+		scale: 0.82;
+	}
+}
+
+@keyframes toast {
+	from {
+		opacity: 0;
+		translate: -50% 12px;
+	}
+}
+
+@keyframes wind-in {
+	from {
+		opacity: 0;
+		translate: -18px 8px;
+	}
+}
+
+@keyframes gust {
+	from {
+		opacity: 1;
+		scale: 0 1;
+	}
+
+	60% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1 1;
+		translate: 30% 0;
+	}
+}

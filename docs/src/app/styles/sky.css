@@ -1,0 +1,275 @@
+@layer components {
+	.stage,
+	.tint-scope {
+		view-timeline: --sky;
+	}
+
+	.stage {
+		position: relative;
+		overflow: hidden;
+		border-radius: var(--radius-stage);
+		box-shadow: var(--app-shadow-lift);
+	}
+
+	.sky-tint {
+		position: absolute;
+		inset: 0;
+		opacity: 0.7;
+	}
+
+	.sky-tint.morning {
+		background: linear-gradient(180deg, #bfd0fb 0%, #d6e2fd 45%, #eef3fe 80%, #f8f8fe 100%);
+	}
+
+	.sky-tint.noon {
+		background: linear-gradient(180deg, #c3dcff 0%, #dcebff 50%, #f4f8ff 100%);
+	}
+
+	.sky-tint.afternoon {
+		background: linear-gradient(180deg, #c4c8f6 0%, #dcd3f4 45%, #f6e2df 80%, #fbeee2 100%);
+	}
+
+	.sky-tint.evening {
+		background: linear-gradient(180deg, #b3b8f0 0%, #d4c3ee 42%, #f3c7c0 78%, #fad8b8 100%);
+	}
+
+	.sky {
+		position: absolute;
+		inset: 0;
+		background:
+			radial-gradient(62% 62% at 66% 24%, rgb(165 180 252 / 0.5), transparent 70%),
+			radial-gradient(45% 45% at 82% 64%, rgb(253 186 116 / 0.34), transparent 70%),
+			radial-gradient(42% 42% at 10% 62%, rgb(249 168 212 / 0.3), transparent 70%),
+			linear-gradient(
+				180deg,
+				var(--app-sky-1) 0%,
+				var(--app-sky-2) 34%,
+				var(--app-sky-3) 68%,
+				var(--app-sky-4) 100%
+			);
+	}
+
+	.sky-soft {
+		opacity: 0.78;
+	}
+
+	.star {
+		fill: #fff;
+	}
+
+	.wind {
+		fill: none;
+		stroke: #fff;
+		stroke-linecap: round;
+		stroke-dasharray: 90 910;
+	}
+
+	.cloud {
+		position: absolute;
+		filter: blur(3px);
+	}
+
+	.cloud-far {
+		filter: blur(5px);
+		opacity: 0.75;
+	}
+
+	.night {
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(180deg, #14123b 0%, #26236a 48%, #4a4fa6 100%);
+	}
+
+	.sun-glow {
+		position: absolute;
+		bottom: 18%;
+		left: 50%;
+		width: 72%;
+		aspect-ratio: 2.2;
+		translate: -50% 0;
+		opacity: 0;
+		pointer-events: none;
+		background: radial-gradient(
+			closest-side,
+			rgb(253 186 116 / 0.7),
+			rgb(249 168 212 / 0.32) 58%,
+			transparent
+		);
+	}
+
+	.night-veil {
+		fill: #24235c;
+		opacity: 0;
+	}
+
+	.sky.dusk {
+		background:
+			radial-gradient(45% 45% at 82% 70%, rgb(253 186 116 / 0.4), transparent 70%),
+			linear-gradient(180deg, #b6bdf6 0%, #c7c0f0 32%, #efc3d4 64%, #fbd3b0 100%);
+	}
+
+	.shooting-star {
+		position: absolute;
+		top: 14%;
+		left: 12%;
+		width: 9rem;
+		height: 2px;
+		border-radius: 2px;
+		rotate: 16deg;
+		opacity: 0;
+		pointer-events: none;
+		background: linear-gradient(90deg, transparent, #fff);
+	}
+}
+
+.dusk-hills .fill-hill-1 {
+	fill: #ecdcf0;
+}
+
+.dusk-hills .fill-hill-2 {
+	fill: #f7e9f1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-play='on'] .star {
+		animation: twinkle 4s ease-in-out infinite alternate;
+	}
+
+	.star:nth-child(3n) {
+		animation-duration: 3s;
+		animation-delay: -1.2s;
+	}
+
+	.star:nth-child(3n + 1) {
+		animation-duration: 5s;
+		animation-delay: -2.1s;
+	}
+
+	[data-play='on'] .wind {
+		animation: wind 11s linear infinite;
+	}
+
+	.wind:nth-child(2n) {
+		animation-duration: 14s;
+		animation-delay: -5s;
+	}
+
+	.wind:nth-child(3n) {
+		animation-duration: 9s;
+		animation-delay: -2.5s;
+	}
+
+	[data-play='on'] .cloud {
+		animation: cloud 46s ease-in-out infinite alternate;
+	}
+
+	[data-play='on'] .cloud-far {
+		animation-duration: 70s;
+	}
+}
+
+@keyframes twinkle {
+	from {
+		opacity: 0.15;
+	}
+}
+
+@keyframes wind {
+	to {
+		stroke-dashoffset: -1000;
+	}
+}
+
+@keyframes cloud {
+	to {
+		translate: 28px 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.dawn {
+		animation: fade 2.6s var(--ease-out) 0.2s both;
+	}
+
+	.sun-glow {
+		animation: sun-up 3.4s var(--ease-out) 0.1s both;
+	}
+
+	.night-veil {
+		animation: veil 2.6s var(--ease-out) 0.2s both;
+	}
+
+	[data-play='on'] .dusk-stars .star {
+		animation:
+			star-in 0.9s ease-out both,
+			twinkle 4s ease-in-out infinite alternate;
+		animation-delay: calc(var(--k) * 0.22s + 0.3s), calc(var(--k) * 0.22s + 1.2s);
+	}
+
+	[data-play='on'] .shooting-star {
+		animation: shoot 7s ease-in 2s infinite;
+	}
+}
+
+@keyframes sun-up {
+	0% {
+		opacity: 0;
+		translate: -50% 60%;
+		scale: 0.7;
+	}
+
+	50% {
+		opacity: 1;
+	}
+
+	100% {
+		opacity: 0;
+		translate: -50% 0;
+		scale: 1;
+	}
+}
+
+@keyframes veil {
+	from {
+		opacity: 0.62;
+	}
+}
+
+@keyframes star-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes shoot {
+	0% {
+		opacity: 0;
+		translate: 0 0;
+	}
+
+	3% {
+		opacity: 1;
+	}
+
+	12%,
+	100% {
+		opacity: 0;
+		translate: 18rem 5.5rem;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	@supports ((animation-timeline: view()) and (animation-range: entry)) {
+		.sky-tint {
+			animation: tint-in linear both;
+			animation-timeline: --sky;
+			animation-range: entry 10% cover 50%;
+		}
+	}
+}
+
+@keyframes tint-in {
+	from {
+		opacity: 0;
+	}
+}

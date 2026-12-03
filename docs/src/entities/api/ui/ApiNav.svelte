@@ -1,0 +1,72 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import type { ResolvedPathname } from '$app/types';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import type { Attachment } from 'svelte/attachments';
+
+	import type { ApiNavGroup } from '#shared/content';
+
+	import { apiHref } from '../model/href.ts';
+	import MethodPill from './MethodPill.svelte';
+
+	let { groups, onpick }: { groups: ApiNavGroup[]; onpick?: () => void } = $props();
+
+	const ROW =
+		'flex min-h-9 gap-3 rounded-row py-1.5 ps-4 pe-3 text-subhead/6 motion-safe:transition-colors motion-safe:duration-150';
+	const ON = 'bg-accent-soft font-semibold text-accent-text';
+	const OFF = 'text-prose hover:bg-fill-2 hover:text-label';
+
+	const reveal: Attachment<HTMLElement> = (row) =>
+		row.scrollIntoView({ block: 'nearest', container: 'nearest' });
+</script>
+
+{#snippet heading(title: string)}
+	<h2 class="mb-2 ps-4 pe-3 text-subhead font-semibold text-label">{title}</h2>
+{/snippet}
+
+{#snippet overview(href: ResolvedPathname, title: string, Icon: typeof BookOpen, current: boolean)}
+	<li>
+		<a
+			{href}
+			aria-current={current ? 'page' : undefined}
+			class={[ROW, 'items-center', current ? ON : OFF]}
+			onclick={onpick}
+		>
+			<Icon size={16} class={current ? 'text-accent' : 'text-icon'} />
+			{title}
+		</a>
+	</li>
+{/snippet}
+
+<nav aria-label="API reference" class="flex flex-col gap-8">
+	<section>
+		{@render heading('Overview')}
+		<ul class="flex flex-col gap-px">
+			{@render overview(apiHref(), 'Introduction', BookOpen, !page.params.operation)}
+		</ul>
+	</section>
+	{#each groups as group (group.title)}
+		<section>
+			{@render heading(group.title)}
+			<ul class="flex flex-col gap-px">
+				{#each group.items as { slug, method, summary } (slug)}
+					{@const current = page.params.operation === slug}
+					<li>
+						<a
+							href={apiHref(slug)}
+							aria-current={current ? 'page' : undefined}
+							class={[ROW, 'items-start', current ? ON : OFF]}
+							onclick={onpick}
+							{@attach current && reveal}
+						>
+							<span class="flex h-6 w-11 flex-none items-center">
+								<MethodPill {method} compact solid={current} />
+							</span>
+							{summary}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+</nav>

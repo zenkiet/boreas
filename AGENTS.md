@@ -3,8 +3,8 @@
 Boreas is a Go HTTP service that manages per-task staging environments: one
 Docker container per task, exposed through a reverse proxy, with state in
 PostgreSQL. This file covers what an autonomous agent needs to build, test,
-and change this repository safely. The guides in `docs/` hold the API and
-configuration reference; when routes or DTOs change, the OpenAPI contract
+and change this repository safely. The guides in `docs/content/` hold the API
+and configuration reference; when routes or DTOs change, the OpenAPI contract
 must be regenerated (see below).
 
 ## Requirements
@@ -12,6 +12,8 @@ must be regenerated (see below).
 - Go 1.27 (`go.mod` is authoritative)
 - Docker Engine with the Compose plugin (local database, runtime tests)
 - `lefthook` (Git hooks; installed via `make hooks`)
+- Node.js 26 and pnpm 12 (the embedded directory in `frontend/` and the docs site in `docs/`;
+  the pre-commit hook lints and formats both)
 
 No cgo: the binary builds with `CGO_ENABLED=0`. Only `make test-race` needs
 CGO because the race detector requires it.
@@ -19,14 +21,16 @@ CGO because the race detector requires it.
 ## Setup
 
 ```bash
-make hooks   # install the repository Git hooks (lefthook)
-make db      # start only PostgreSQL via docker compose
+make hooks           # install the repository Git hooks (lefthook)
+make frontend        # install and build the directory the server embeds
+pnpm -C docs install # tools the pre-commit hook runs on docs/
+make db              # start only PostgreSQL via docker compose
 ```
 
 Configuration is environment variables only (`BOREAS_*`, documented in the
-configuration guide, `docs/configuration.md`). A fresh database needs `BOREAS_ADMIN_USERNAME`,
+configuration guide, `docs/content/configuration.md`). A fresh database needs `BOREAS_ADMIN_USERNAME`,
 `BOREAS_ADMIN_EMAIL` and `BOREAS_ADMIN_PASSWORD` to seed the first
-administrator; Compose defaults the first two:
+administrator; Compose defaults all three:
 
 ```bash
 BOREAS_ADMIN_USERNAME=admin BOREAS_ADMIN_EMAIL=admin@localhost \
@@ -65,7 +69,8 @@ otherwise: `BOREAS_TEST_DATABASE_URL` gates the Postgres store tests and
 and `BOREAS_TEST_AI_MODEL` (plus `BOREAS_TEST_AI_API_KEY`) gate
 `TestClarifyEval`, which scores a real model on when to ask a clarifying
 question; rerun it before changing the model or Bora's screening prompt.
-Plain `make test` is safe to run anywhere.
+Plain `make test` needs no external services, only a frontend build
+(`make frontend`) for the `internal/web` tests.
 
 Before pushing, the pre-push hook runs lint, the unit tests, and
 `make openapi-check`; run those three locally first to avoid a rejected push.
