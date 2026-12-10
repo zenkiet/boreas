@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	ttl     = 86400 // seconds; the Activity feed keeps the record, so a day-old push is noise
-	maxBody = 1000  // runes; FCM rejects a message over 4 KiB and failed-deploy bodies run long
+	ttl       = 86400 // seconds; the Activity feed keeps the record, so a day-old push is noise
+	maxBody   = 1000  // runes; FCM rejects a message over 4 KiB and failed-deploy bodies run long
+	fidLength = 22
 )
 
 // Sender is a no-op without a project, so push stays optional.
@@ -131,7 +132,7 @@ func message(token string, n core.Notification, now time.Time) map[string]any {
 	}
 	body := []rune(n.Body)
 	return map[string]any{"message": map[string]any{
-		"token":        token,
+		target(token):  token,
 		"notification": map[string]string{"title": n.Title, "body": string(body[:min(len(body), maxBody)])},
 		"data":         map[string]string{"type": string(n.Status)},
 		"android":      map[string]string{"priority": android, "ttl": strconv.Itoa(ttl) + "s"},
@@ -140,6 +141,13 @@ func message(token string, n core.Notification, now time.Time) map[string]any {
 		}},
 		"webpush": map[string]any{"headers": map[string]string{"TTL": strconv.Itoa(ttl), "Urgency": web}},
 	}}
+}
+
+func target(id string) string {
+	if len(id) == fidLength {
+		return "fid"
+	}
+	return "token"
 }
 
 type status struct {
@@ -161,7 +169,7 @@ func (st status) forgotten() bool {
 			return true
 		}
 		for _, v := range d.FieldViolations {
-			if v.Field == "message.token" {
+			if v.Field == "message.token" || v.Field == "message.fid" {
 				return true
 			}
 		}

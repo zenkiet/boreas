@@ -39,6 +39,18 @@ func TestMessagePriorityFollowsStatusAndBodyIsCapped(t *testing.T) {
 	}
 }
 
+func TestMessageSendsInstallationIDsAsFid(t *testing.T) {
+	for id, field := range map[string]string{
+		"cTq0z8Hk2a9YxW4bE1uRfN":       "fid",
+		"fJ9x2Qk7RtqB:APA91bH-x9Kd2Qw": "token",
+	} {
+		msg, _ := message(id, core.Notification{}, time.Unix(0, 0))["message"].(map[string]any)
+		if msg[field] != id || len(msg) != 6 {
+			t.Fatalf("%s: got %v, want it under %q alone", id, msg, field)
+		}
+	}
+}
+
 func TestSendPrunesOnlyForgottenTokens(t *testing.T) {
 	replies := map[string]struct {
 		code int

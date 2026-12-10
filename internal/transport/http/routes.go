@@ -178,7 +178,7 @@ var routeTable = [...]route{
 	{
 		method: http.MethodPost, path: "/api/v1/push/subscriptions", access: accessAuthed, handler: (*Handler).subscribePush,
 		tag: "push", summary: "Subscribe this device to deploy notifications",
-		description: "Takes an FCM registration token. The device receives the notifications the caller can list: " +
+		description: "Takes an FCM registration token or a Firebase installation ID. The device receives the notifications the caller can list: " +
 			"with events important (the default) only failed deploys and builds and those addressed to the caller, " +
 			"such as a task assigned to them; with all, every one. " +
 			"Registering again moves the subscription to the current caller and takes its events.",
