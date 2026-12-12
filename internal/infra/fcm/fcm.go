@@ -101,21 +101,18 @@ func (c *Client) post(ctx context.Context, token string, n core.Notification) (b
 	return false, fmt.Errorf("%s: %s", resp.Status, st.Error.Message)
 }
 
+// message sends every push at high priority: each is one its reader chose, and APNs may hold or drop priority 5 alerts.
 func message(token string, n core.Notification, now time.Time) map[string]any {
-	android, apns, web := "NORMAL", "5", "normal"
-	if n.Status == core.NotificationFailure {
-		android, apns, web = "HIGH", "10", "high"
-	}
 	body := []rune(n.Body)
 	return map[string]any{"message": map[string]any{
 		target(token):  token,
 		"notification": map[string]string{"title": n.Title, "body": string(body[:min(len(body), maxBody)])},
 		"data":         map[string]string{"type": string(n.Status)},
-		"android":      map[string]string{"priority": android, "ttl": strconv.Itoa(ttl) + "s"},
+		"android":      map[string]string{"priority": "HIGH", "ttl": strconv.Itoa(ttl) + "s"},
 		"apns": map[string]any{"headers": map[string]string{
-			"apns-priority": apns, "apns-expiration": strconv.FormatInt(now.Unix()+ttl, 10),
+			"apns-priority": "10", "apns-push-type": "alert", "apns-expiration": strconv.FormatInt(now.Unix()+ttl, 10),
 		}},
-		"webpush": map[string]any{"headers": map[string]string{"TTL": strconv.Itoa(ttl), "Urgency": web}},
+		"webpush": map[string]any{"headers": map[string]string{"TTL": strconv.Itoa(ttl), "Urgency": "high"}},
 	}}
 }
 

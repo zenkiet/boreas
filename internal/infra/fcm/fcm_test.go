@@ -21,21 +21,21 @@ import (
 	"github.com/zenkiet/boreas/internal/core"
 )
 
-func TestMessagePriorityFollowsStatusAndBodyIsCapped(t *testing.T) {
-	const want = `{"message":{"android":{"priority":"%s","ttl":"86400s"},` +
-		`"apns":{"headers":{"apns-expiration":"86400","apns-priority":"%s"}},"data":{"type":"%s"},` +
-		`"notification":{"body":"%s","title":"t"},"token":"tok","webpush":{"headers":{"TTL":"86400","Urgency":"%s"}}}}`
+func TestMessageIsHighPriorityAndBodyIsCapped(t *testing.T) {
+	const want = `{"message":{"android":{"priority":"HIGH","ttl":"86400s"},` +
+		`"apns":{"headers":{"apns-expiration":"86400","apns-priority":"10","apns-push-type":"alert"}},"data":{"type":"%s"},` +
+		`"notification":{"body":"%s","title":"t"},"token":"tok","webpush":{"headers":{"TTL":"86400","Urgency":"high"}}}}`
 	for _, c := range []struct {
 		n    core.Notification
 		want string
 	}{
 		{
 			core.Notification{Status: core.NotificationFailure, Title: "t", Body: strings.Repeat("é", 1500)},
-			fmt.Sprintf(want, "HIGH", "10", "failure", strings.Repeat("é", 1000), "high"),
+			fmt.Sprintf(want, "failure", strings.Repeat("é", 1000)),
 		},
 		{
 			core.Notification{Status: core.NotificationInfo, Title: "t", Body: "b"},
-			fmt.Sprintf(want, "NORMAL", "5", "info", "b", "normal"),
+			fmt.Sprintf(want, "info", "b"),
 		},
 	} {
 		if got, _ := json.Marshal(message("tok", c.n, time.Unix(0, 0))); string(got) != c.want {
