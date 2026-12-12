@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.0 - 2026-12-12
+#### 🚀 Features
+- (**push**) ✨ send push through the Boreas push relay - (57bcc46) - *zenkiet*
+- (**push**) ✨ send to Firebase installation IDs - (31f4925) - Zen Kiet
+
+- - -
+
 ## v1.37.0 - 2026-11-30
 #### 🚀 Features
 - (**directory**) ✨ publish the app's help page at /legal/help - (1c099fa) - Zen Kiet
