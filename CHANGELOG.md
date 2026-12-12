@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.1 - 2026-12-12
+#### 🐛 Bug Fixes
+- (**push**) 🐛 send every push at high priority - (8161619) - Zen Kiet
+
+- - -
+
 ## v1.38.0 - 2026-12-12
 #### 🚀 Features
 - (**push**) ✨ send push through the Boreas push relay - (57bcc46) - *zenkiet*
