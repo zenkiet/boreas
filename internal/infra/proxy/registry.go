@@ -71,11 +71,10 @@ func routeKey(project, task string) string { return project + "/" + strings.ToLo
 
 func New(dialTimeout, responseHeaderTimeout time.Duration) *Registry {
 	dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
-	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment, DialContext: dialer.DialContext,
-		ForceAttemptHTTP2: true, MaxIdleConns: 100, IdleConnTimeout: 90 * time.Second,
-		ResponseHeaderTimeout: responseHeaderTimeout,
-	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = dialer.DialContext
+	transport.MaxIdleConnsPerHost = 32
+	transport.ResponseHeaderTimeout = responseHeaderTimeout
 	insecure := transport.Clone()
 	insecure.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // a route's any_cert opts into self-signed backends
 	return &Registry{sites: make(map[string]site), transport: transport, insecure: insecure}
@@ -151,10 +150,12 @@ func (r *Registry) Check(ctx context.Context, route core.Route) core.RouteCheck 
 	if err != nil {
 		return core.RouteCheck{Error: kind(err)}
 	}
+	request.Header.Set(loopHeader, route.Path)
 	response, err := r.transportFor(route.AnyCert).RoundTrip(request)
 	if err != nil {
 		return core.RouteCheck{Error: kind(err), Took: time.Since(started)}
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4<<10))
 	response.Body.Close()
 	return core.RouteCheck{Status: response.StatusCode, Took: time.Since(started)}
 }
@@ -277,7 +278,11 @@ func (h *hop) modifyResponse(response *http.Response) error {
 
 // rewriteLocation maps the target's own redirects under the public path; other hosts and relative paths stay.
 func (h *hop) rewriteLocation(header http.Header) {
-	location, err := url.Parse(header.Get("Location"))
+	raw := header.Get("Location")
+	if raw == "" {
+		return
+	}
+	location, err := url.Parse(raw)
 	if err != nil || location.Host != "" && !strings.EqualFold(location.Host, h.target.Host) {
 		return
 	}

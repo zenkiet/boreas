@@ -920,7 +920,9 @@ func TestContainerExitedReportsACrashOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	down, err := h.svc.Get(ctx, "team", "web")
-	if err != nil || down.Status != core.StatusError || down.Error != "the container exited with code 137, out of memory" ||
+	if err != nil || down.Status != core.StatusError || down.ContainerIP != "" ||
+		h.routes.registered["team/web"] != "" ||
+		down.Error != "the container exited with code 137, out of memory" ||
 		len(h.notified) != 1 || h.notified[0].Type != core.NotificationContainerDown || h.notified[0].Status != core.NotificationFailure ||
 		h.notified[0].Body != "web: the container exited with code 137, out of memory" {
 		t.Fatalf("crash not reported: %+v %+v %v", down, h.notified, err)

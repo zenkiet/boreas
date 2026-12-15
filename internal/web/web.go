@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -60,7 +61,7 @@ func Handler() http.Handler {
 func handler(root fs.FS) http.Handler {
 	etags := map[string]string{}
 	_ = fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err == nil && !entry.IsDir() {
+		if err == nil && !entry.IsDir() && path.Base(name) != ".gitkeep" {
 			if body, err := fs.ReadFile(root, name); err == nil {
 				etags[name] = etag(body)
 			}
@@ -69,6 +70,30 @@ func handler(root fs.FS) http.Handler {
 	})
 
 	send := func(w http.ResponseWriter, r *http.Request, name string) {
+		file := name
+		var contentEncoding string
+		hasPrecompressed := false
+		for _, e := range encodings {
+			if etags[name+e.ext] == "" {
+				continue
+			}
+			hasPrecompressed = true
+			if contentEncoding == "" && strings.Contains(r.Header.Get("Accept-Encoding"), e.token) {
+				file = name + e.ext
+				contentEncoding = e.token
+			}
+		}
+		f, err := root.Open(file)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		rs, ok := f.(io.ReadSeeker)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
 		header := w.Header()
 		if strings.HasPrefix(name, "_app/immutable/") {
 			header.Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -76,27 +101,25 @@ func handler(root fs.FS) http.Handler {
 			// Embedded files have no modification time, so without an ETag every page load downloads them again.
 			header.Set("Cache-Control", "no-cache")
 		}
-		file := name
-		for _, e := range encodings {
-			if etags[name+e.ext] == "" {
-				continue
-			}
-			header.Set("Vary", "Accept-Encoding")
-			if file == name && strings.Contains(r.Header.Get("Accept-Encoding"), e.token) {
-				file = name + e.ext
-				header.Set("Content-Encoding", e.token)
-				header.Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+		if hasPrecompressed {
+			header.Add("Vary", "Accept-Encoding")
+		}
+		if contentEncoding != "" {
+			header.Set("Content-Encoding", contentEncoding)
+			if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
+				header.Set("Content-Type", ct)
 			}
 		}
 		header.Set("ETag", etags[file])
-		http.ServeFileFS(w, r, root, file)
+		http.ServeContent(w, r, name, time.Time{}, rs)
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := cmp.Or(strings.TrimPrefix(path.Clean(r.URL.Path), "/"), "index.html")
+		isPrecompressed := strings.HasSuffix(name, ".br") || strings.HasSuffix(name, ".gz")
 		switch {
-		case etags[name] != "":
-		case etags[name+".html"] != "":
+		case !isPrecompressed && etags[name] != "":
+		case !isPrecompressed && etags[name+".html"] != "":
 			name += ".html"
 		// A file-like path can never be a page (project slugs have no dots), so it gets a real 404, not the shell.
 		case strings.HasPrefix(name, ".well-known/"), !strings.Contains(name, "/") && strings.Contains(name, "."), etags["200.html"] == "":

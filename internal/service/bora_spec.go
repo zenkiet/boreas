@@ -177,11 +177,11 @@ func (s *ProjectService) DeleteSpec(ctx context.Context, actor core.User, id uui
 	case !owns(actor, spec):
 		return core.ErrForbidden
 	}
-	if err := s.Specs.Delete(ctx, id); err != nil {
-		return wrap("delete spec", err)
-	}
 	if t := s.specTurn(id); t != nil {
 		t.cancel()
+	}
+	if err := s.Specs.Delete(ctx, id); err != nil {
+		return wrap("delete spec", err)
 	}
 	return nil
 }
@@ -240,7 +240,10 @@ func (s *ProjectService) specBora(ctx context.Context, actor core.User, key stri
 func (s *ProjectService) specTurn(id uuid.UUID) *boraTurn {
 	s.turnsMu.Lock()
 	defer s.turnsMu.Unlock()
-	return s.turns[id]
+	if t := s.turns[id]; t != nil && t.spec {
+		return t
+	}
+	return nil
 }
 
 func (s *ProjectService) runSpec(ctx context.Context, b *bora, spec core.BoraSpec, to core.SpecState, work func(*specRun, context.Context) error) (core.BoraSpec, error) {
@@ -263,30 +266,29 @@ func (s *ProjectService) runSpec(ctx context.Context, b *bora, spec core.BoraSpe
 	spec.Running = true
 	r := &specRun{t: t, b: b, spec: spec}
 	go func() {
-		var err error
-		canceled := false
 		s.runTurn(turnCtx, t, func(ctx context.Context) (BoraEvent, error) {
-			if err = work(r, ctx); err == nil {
-				err = wrap("save spec", s.Specs.Save(context.WithoutCancel(ctx), r.spec, to))
+			err := work(r, ctx)
+			persistCtx := context.WithoutCancel(ctx)
+			if err == nil {
+				err = wrap("save spec", s.Specs.Save(persistCtx, r.spec, to))
 			}
-			canceled = ctx.Err() != nil
+			if err != nil {
+				if by := t.stopper.Load(); by != nil {
+					_ = s.Specs.Halt(persistCtx, t.id, core.SpecStopped, by)
+				} else if ctx.Err() == nil {
+					_ = s.Specs.Halt(persistCtx, t.id, core.SpecStepFailed, nil)
+				}
+			}
 			return BoraEvent{Name: "done"}, err
 		})
-		s.specEnded(context.WithoutCancel(turnCtx), t, err, canceled)
+		s.specEnded(context.WithoutCancel(turnCtx), t)
 	}()
 	return spec, nil
 }
 
-func (s *ProjectService) specEnded(ctx context.Context, t *boraTurn, err error, canceled bool) {
-	by := t.stopper.Load()
-	switch {
-	case err != nil && by != nil:
-		_ = s.Specs.Halt(ctx, t.id, core.SpecStopped, by)
-	case err != nil && !canceled:
-		_ = s.Specs.Halt(ctx, t.id, core.SpecStepFailed, nil)
-	}
+func (s *ProjectService) specEnded(ctx context.Context, t *boraTurn) {
 	if spec, err := s.Specs.Get(ctx, uuid.Nil, true, t.id); err == nil && s.Notify != nil {
-		s.tellSpec(ctx, spec, by)
+		s.tellSpec(ctx, spec, t.stopper.Load())
 	}
 	if s.Changed != nil {
 		s.Changed()

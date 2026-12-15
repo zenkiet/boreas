@@ -73,14 +73,19 @@ func (s *Store) do(ctx context.Context, method, key, contentType string, body []
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 		return nil, "", core.ErrNotFound
 	}
 	if resp.StatusCode >= http.StatusMultipleChoices {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 		return nil, "", fmt.Errorf("%s object %s: %s", method, key, resp.Status)
 	}
-	out, err := io.ReadAll(io.LimitReader(resp.Body, objectLimit))
+	out, err := io.ReadAll(io.LimitReader(resp.Body, objectLimit+1))
 	if err != nil {
 		return nil, "", fmt.Errorf("read object %s: %w", key, err)
+	}
+	if len(out) > objectLimit {
+		return nil, "", fmt.Errorf("object %s exceeds %d bytes", key, objectLimit)
 	}
 	return out, resp.Header.Get("Content-Type"), nil
 }

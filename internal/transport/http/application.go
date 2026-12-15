@@ -16,5 +16,5 @@ func ApplicationHandler(api, proxy http.Handler, logger *slog.Logger) http.Handl
 			proxy.ServeHTTP(w, r)
 		}
 	})
-	return recoverPanic(logger, logRequests(logger, handler))
+	return logRequests(logger, recoverPanic(logger, handler))
 }

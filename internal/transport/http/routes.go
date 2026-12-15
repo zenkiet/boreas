@@ -109,7 +109,7 @@ var routeTable = [...]route{
 	{
 		method: http.MethodPost, path: "/api/v1/auth/logout", access: accessAuthed, handler: (*Handler).logout,
 		tag: "auth", summary: "Revoke the current token",
-		resp: new(successResponse),
+		resp: new(successResponse), quiet: true,
 	},
 	{
 		method: http.MethodGet, path: "/api/v1/auth/me", access: accessAuthed, handler: (*Handler).me,
@@ -165,14 +165,14 @@ var routeTable = [...]route{
 		description: "The token is returned once. Validity must not exceed 90 days. " +
 			"Requires a login session, not another API token.",
 		req: new(createAPITokenRequest), resp: new(createAPITokenResponse), status: http.StatusCreated,
-		extraErrors: []int{http.StatusBadRequest},
+		extraErrors: []int{http.StatusBadRequest}, quiet: true,
 	},
 	{
 		method: http.MethodDelete, path: "/api/v1/auth/tokens/{id}", access: accessSession, handler: (*Handler).revokeAPIToken,
 		tag: "auth", summary: "Revoke one of your API tokens",
 		description: "Requires a login session. Users revoke only their own tokens.",
 		req:         new(idPath), resp: new(successResponse),
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound}, quiet: true,
 	},
 
 	{

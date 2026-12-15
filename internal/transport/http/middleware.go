@@ -3,10 +3,12 @@ package httptransport
 import (
 	"cmp"
 	"compress/gzip"
+	"errors"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -15,14 +17,23 @@ const (
 	allowedHeaders = "Authorization, Content-Type"
 )
 
+var gzipPool = sync.Pool{
+	New: func() any { return gzip.NewWriter(nil) },
+}
+
 func recoverPanic(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
+				if err, ok := recovered.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+					panic(recovered)
+				}
 				logger.Error("panic serving request",
 					"method", r.Method, "path", r.URL.Path,
 					"panic", recovered, "stack", string(debug.Stack()))
-				writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error"})
+				if rw, ok := w.(*responseRecorder); !ok || rw.status == 0 {
+					writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error"})
+				}
 			}
 		}()
 		next.ServeHTTP(w, r)
@@ -79,9 +90,9 @@ func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "Origin")
 		if r.Header.Get("Origin") != "" {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
-			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", allowedMethods)
 			w.Header().Set("Access-Control-Allow-Headers", allowedHeaders)
 		}
@@ -97,7 +108,7 @@ func cors(next http.Handler) http.Handler {
 func compress(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")
-		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		if r.Method == http.MethodHead || !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -120,10 +131,13 @@ func (w *gzipWriter) WriteHeader(status int) {
 	if !w.decided {
 		w.decided = true
 		header := w.Header()
-		if strings.HasPrefix(header.Get("Content-Type"), "application/json") && status != http.StatusNoContent {
+		if strings.HasPrefix(header.Get("Content-Type"), "application/json") &&
+			status != http.StatusNoContent && status != http.StatusNotModified {
 			header.Set("Content-Encoding", "gzip")
 			header.Del("Content-Length")
-			w.gz = gzip.NewWriter(w.ResponseWriter)
+			gz := gzipPool.Get().(*gzip.Writer)
+			gz.Reset(w.ResponseWriter)
+			w.gz = gz
 		}
 	}
 	w.ResponseWriter.WriteHeader(status)
@@ -142,5 +156,8 @@ func (w *gzipWriter) Write(b []byte) (int, error) {
 func (w *gzipWriter) close() {
 	if w.gz != nil {
 		_ = w.gz.Close()
+		w.gz.Reset(nil)
+		gzipPool.Put(w.gz)
+		w.gz = nil
 	}
 }

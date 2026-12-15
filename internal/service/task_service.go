@@ -130,7 +130,10 @@ func getTask(ctx context.Context, projects core.ProjectStore, tasks core.TaskSto
 }
 
 func (s *TaskService) Create(ctx context.Context, slug string, in CreateTaskInput) (core.Task, error) {
-	unlock := s.lockTask(slug, in.Name)
+	unlock, err := s.lockTask(slug, in.Name)
+	if err != nil {
+		return core.Task{}, err
+	}
 	defer unlock()
 	project, err := getProject(ctx, s.projects, slug)
 	if err != nil {
@@ -173,7 +176,9 @@ func (s *TaskService) Create(ctx context.Context, slug string, in CreateTaskInpu
 	}
 	task.ContainerID, task.Status = containerID, core.StatusStarting
 	if task, err = s.tasks.Update(ctx, task); err != nil {
-		_ = s.runtime.Remove(ctx, containerID)
+		cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_ = s.runtime.Remove(cleanCtx, containerID)
+		cancel()
 		return core.Task{}, fmt.Errorf("persist created container: %w", err)
 	}
 	if err := s.runtime.Start(ctx, containerID); err != nil {
@@ -183,7 +188,10 @@ func (s *TaskService) Create(ctx context.Context, slug string, in CreateTaskInpu
 }
 
 func (s *TaskService) Start(ctx context.Context, slug, name string) (core.Task, error) {
-	unlock := s.lockTask(slug, name)
+	unlock, err := s.lockTask(slug, name)
+	if err != nil {
+		return core.Task{}, err
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, slug, name)
 	if err != nil {
@@ -213,7 +221,10 @@ func (s *TaskService) Start(ctx context.Context, slug, name string) (core.Task, 
 }
 
 func (s *TaskService) Stop(ctx context.Context, slug, name string) (core.Task, error) {
-	unlock := s.lockTask(slug, name)
+	unlock, err := s.lockTask(slug, name)
+	if err != nil {
+		return core.Task{}, err
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, slug, name)
 	if err != nil {
@@ -239,7 +250,10 @@ func (s *TaskService) Stop(ctx context.Context, slug, name string) (core.Task, e
 }
 
 func (s *TaskService) Restart(ctx context.Context, slug, name string) (core.Task, error) {
-	unlock := s.lockTask(slug, name)
+	unlock, err := s.lockTask(slug, name)
+	if err != nil {
+		return core.Task{}, err
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, slug, name)
 	if err != nil {
@@ -267,7 +281,10 @@ func (s *TaskService) Restart(ctx context.Context, slug, name string) (core.Task
 }
 
 func (s *TaskService) Delete(ctx context.Context, slug, name string) error {
-	unlock := s.lockTask(slug, name)
+	unlock, err := s.lockTask(slug, name)
+	if err != nil {
+		return err
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, slug, name)
 	if err != nil {
@@ -310,7 +327,10 @@ type UpdateTaskInput struct {
 
 // Update avoids container churn for metadata-only edits and can defer container changes until the next start.
 func (s *TaskService) Update(ctx context.Context, slug, name string, in UpdateTaskInput, recreate bool) (core.Task, error) {
-	unlock := s.lockTask(slug, name)
+	unlock, err := s.lockTask(slug, name)
+	if err != nil {
+		return core.Task{}, err
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, slug, name)
 	if err != nil {
@@ -346,14 +366,17 @@ func (s *TaskService) Deploy(ctx context.Context, slug, name, image string, rev 
 	if err := rev.Validate(); err != nil {
 		return core.Task{}, err
 	}
-	unlock := s.lockTask(slug, name)
+	unlock, err := s.lockTask(slug, name)
+	if err != nil {
+		return core.Task{}, err
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, slug, name)
 	if err != nil {
 		return core.Task{}, err
 	}
 	// A retried callback for the image already running is not a new deploy, so it notifies nothing.
-	if task.Image == trimmed && !task.PendingRecreate {
+	if task.Image == trimmed && !task.PendingRecreate && task.Status != core.StatusError {
 		return task, nil
 	}
 	if rev.Repo == task.Revision.Repo {
@@ -852,7 +875,10 @@ func (s *TaskService) SystemStats(ctx context.Context) (core.SystemStats, error)
 }
 
 func (s *TaskService) ContainerExited(ctx context.Context, exit core.ContainerExit) error {
-	unlock := s.lockTask(exit.Project, exit.Task)
+	unlock, err := s.lockTask(exit.Project, exit.Task)
+	if err != nil {
+		return nil
+	}
 	defer unlock()
 	task, project, err := s.get(ctx, exit.Project, exit.Task)
 	if err != nil || task.ContainerID != exit.ID || task.Status != core.StatusRunning {
@@ -862,7 +888,8 @@ func (s *TaskService) ContainerExited(ctx context.Context, exit core.ContainerEx
 	if exit.OOM {
 		reason += ", out of memory"
 	}
-	task.Status, task.Error = core.StatusError, reason
+	s.routes.Unregister(project.Slug, task.Name)
+	task.Status, task.ContainerIP, task.Error = core.StatusError, "", reason
 	if _, err := s.tasks.Update(ctx, task); err != nil {
 		return fmt.Errorf("mark %s/%s down: %w", exit.Project, exit.Task, err)
 	}
@@ -915,13 +942,21 @@ func (s *TaskService) waitReady(ctx context.Context, containerID string, port in
 
 func (s *TaskService) failTask(ctx context.Context, task core.Task, cause error) (core.Task, error) {
 	task.Status, task.Error = core.StatusError, cause.Error()
-	if updated, err := s.tasks.Update(ctx, task); err == nil {
+	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if updated, err := s.tasks.Update(persistCtx, task); err == nil {
 		task = updated
 	}
 	return task, fmt.Errorf("%w: %w", cause, core.ErrConflict)
 }
 
-func (s *TaskService) lockTask(slug, name string) func() {
+func (s *TaskService) lockTask(slug, name string) (func(), error) {
+	if err := core.ValidateTaskName(name); err != nil {
+		return nil, err
+	}
+	if err := core.ValidateProjectSlug(slug); err != nil {
+		return nil, err
+	}
 	key := slug + "/" + name
 	s.locksMu.Lock()
 	lock := s.locks[key]
@@ -931,5 +966,5 @@ func (s *TaskService) lockTask(slug, name string) func() {
 	}
 	s.locksMu.Unlock()
 	lock.Lock()
-	return lock.Unlock
+	return lock.Unlock, nil
 }

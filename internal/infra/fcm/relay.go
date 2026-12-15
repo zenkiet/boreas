@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,7 +44,12 @@ func Relay(client *Client, clients map[string]string, logger *slog.Logger) http.
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/send", func(w http.ResponseWriter, r *http.Request) {
-		sum := sha256.Sum256([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			http.Error(w, "unknown push key", http.StatusUnauthorized)
+			return
+		}
+		sum := sha256.Sum256([]byte(token))
 		hash := hex.EncodeToString(sum[:])
 		limit, ok := limits[hash]
 		if !ok {
@@ -63,6 +69,7 @@ func Relay(client *Client, clients map[string]string, logger *slog.Logger) http.
 		defer cancel()
 		gone, failed := client.Deliver(ctx, req.Tokens, core.Notification{Title: req.Title, Body: req.Body, Status: req.Status})
 		logger.Info("relay", "client", clients[hash], "sent", len(req.Tokens)-len(gone)-failed, "removed", len(gone), "failed", failed)
+		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(response{Gone: gone, Failed: failed})
 	})
 	return mux
@@ -91,17 +98,23 @@ func (s *Sender) Send(ctx context.Context, n core.Notification) error {
 	if err != nil || len(tokens) == 0 {
 		return err
 	}
-	res, err := s.post(ctx, request{Tokens: tokens, Title: n.Title, Body: n.Body, Status: n.Status})
-	if err != nil {
-		return err
+	var gone []string
+	var failed int
+	for batch := range slices.Chunk(tokens, maxTokens) {
+		res, err := s.post(ctx, request{Tokens: batch, Title: n.Title, Body: n.Body, Status: n.Status})
+		if err != nil {
+			return err
+		}
+		gone = append(gone, res.Gone...)
+		failed += res.Failed
 	}
-	if len(res.Gone) > 0 {
+	if len(gone) > 0 {
 		// a send that used up the whole timeout leaves its dead tokens to the next send.
-		if err = s.remove(ctx, res.Gone); err != nil {
+		if err = s.remove(ctx, gone); err != nil {
 			return err
 		}
 	}
-	s.logger.Info("push", "sent", len(tokens)-len(res.Gone)-res.Failed, "removed", len(res.Gone), "failed", res.Failed)
+	s.logger.Info("push", "sent", len(tokens)-len(gone)-failed, "removed", len(gone), "failed", failed)
 	return nil
 }
 
@@ -116,6 +129,7 @@ func (s *Sender) post(ctx context.Context, body request) (response, error) {
 		return res, err
 	}
 	req.Header.Set("Authorization", "Bearer "+s.key)
+	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return res, err
@@ -125,5 +139,5 @@ func (s *Sender) post(ctx context.Context, body request) (response, error) {
 		reason, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
 		return res, fmt.Errorf("push relay: %s: %s", resp.Status, bytes.TrimSpace(reason))
 	}
-	return res, json.NewDecoder(resp.Body).Decode(&res)
+	return res, json.NewDecoder(io.LimitReader(resp.Body, maxRequestBytes)).Decode(&res)
 }
