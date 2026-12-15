@@ -69,9 +69,10 @@ func (s *ProjectService) StartSpec(ctx context.Context, actor core.User, key str
 	if err != nil {
 		return core.BoraSpec{}, err
 	}
+	firstLine, _, _ := strings.Cut(ticket, "\n")
 	now := time.Now().UTC()
 	spec := core.BoraSpec{
-		ID: uuid.New(), Key: key, Title: clean(strings.SplitN(ticket, "\n", 2)[0], 80), Slugs: slugs,
+		ID: uuid.New(), Key: key, Title: clean(firstLine, 80), Slugs: slugs,
 		CreatedBy: &actor.ID, CreatedByName: actor.Username, CreatedAt: now, UpdatedAt: now, Body: core.SpecBody{
 			Ticket: ticket, Rounds: []core.SpecRound{}, Decisions: []core.SpecDecision{}, Capabilities: []core.SpecCapability{},
 			Criteria: []core.SpecCriterion{}, Plans: []core.SpecPlan{}, Cases: []core.SpecCase{},

@@ -47,6 +47,7 @@ type site struct {
 	task   *hop
 	routes []*hop // longest path first
 	lock   *lock
+	mobile bool
 }
 
 // Registry is concurrency-safe and keys sites by project because task names are only locally unique.
@@ -56,8 +57,6 @@ type Registry struct {
 	transport *http.Transport
 	insecure  *http.Transport
 	Fallback  http.Handler
-	// Mobile is asked on every HTML page rather than cached, so flipping a task's flag applies to its next page.
-	Mobile func(ctx context.Context, project, task string) bool
 }
 
 func (r *Registry) miss(w http.ResponseWriter, request *http.Request) {
@@ -113,13 +112,24 @@ func (r *Registry) SetRoutes(project, task string, routes []core.Route) {
 	r.update(project, task, func(s *site) { s.routes = hops })
 }
 
+func (r *Registry) SetMobile(project, task string, mobile bool) {
+	r.update(project, task, func(s *site) { s.mobile = mobile })
+}
+
+func (r *Registry) isMobile(project, task string) bool {
+	r.mu.RLock()
+	mobile := r.sites[routeKey(project, task)].mobile
+	r.mu.RUnlock()
+	return mobile
+}
+
 func (r *Registry) update(project, task string, change func(*site)) {
 	key := routeKey(project, task)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.sites[key]
 	change(&s)
-	if s.task == nil && len(s.routes) == 0 && s.lock == nil {
+	if s.task == nil && len(s.routes) == 0 && s.lock == nil && !s.mobile {
 		delete(r.sites, key)
 		return
 	}
@@ -250,7 +260,7 @@ func (h *hop) modifyResponse(response *http.Response) error {
 	}
 	// Only a <base> the app declared moves under the task: adding one would re-aim a page's own relative URLs.
 	body = baseTagPattern.ReplaceAllFunc(body, h.base)
-	if mobile := h.registry.Mobile; mobile != nil && mobile(response.Request.Context(), h.project, h.task) {
+	if h.registry.isMobile(h.project, h.task) {
 		// a page without <head> stays unframed, and no task sends a CSP nonce or X-Frame-Options DENY
 		// yet; carry the nonce over or relax the header once one does.
 		if at := headTagPattern.FindIndex(body); at != nil {
@@ -370,6 +380,6 @@ func (h *hop) base(tag []byte) []byte {
 }
 
 func isHTML(contentType string) bool {
-	mediaType := strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0])
-	return strings.EqualFold(mediaType, "text/html")
+	mediaType, _, _ := strings.Cut(contentType, ";")
+	return strings.EqualFold(strings.TrimSpace(mediaType), "text/html")
 }

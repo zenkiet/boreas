@@ -5,14 +5,15 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 	"github.com/zenkiet/boreas/internal/core"
 )
 
 // Stats streams samples for one container, closing the channel when ctx is done or the
 // container stops. Docker fills PreCPUStats itself, so callers keep no state.
 func (r *Runtime) Stats(ctx context.Context, containerID string) (<-chan core.TaskMetric, error) {
-	response, err := r.client.ContainerStats(ctx, containerID, true)
+	response, err := r.client.ContainerStats(ctx, containerID, client.ContainerStatsOptions{Stream: true})
 	if err != nil {
 		return nil, mapError("stream container stats", err)
 	}
@@ -70,5 +71,6 @@ func cpuPercent(s container.StatsResponse) float64 {
 // Usage counts reclaimable page cache, so an idle container looks like it is leaking;
 // `docker stats` subtracts inactive_file and so do we.
 func memoryBytes(s container.StatsResponse) int64 {
-	return max(int64(s.MemoryStats.Usage)-int64(s.MemoryStats.Stats["inactive_file"]), 0)
+	cache := cmp.Or(s.MemoryStats.Stats["inactive_file"], s.MemoryStats.Stats["total_inactive_file"])
+	return max(int64(s.MemoryStats.Usage)-int64(cache), 0)
 }

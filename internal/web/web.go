@@ -54,6 +54,10 @@ func Support(cfg SupportConfig) http.Handler {
 // Handler serves built files and falls back to the SPA shell
 func Handler() http.Handler {
 	root, _ := fs.Sub(files, "public")
+	return handler(root)
+}
+
+func handler(root fs.FS) http.Handler {
 	etags := map[string]string{}
 	_ = fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err == nil && !entry.IsDir() {

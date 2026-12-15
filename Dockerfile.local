@@ -5,7 +5,7 @@ WORKDIR /src
 COPY frontend ./frontend
 RUN pnpm -C frontend install --frozen-lockfile && pnpm -C frontend build
 
-FROM golang:alpine AS build
+FROM golang:1.27-alpine AS build
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -14,7 +14,7 @@ COPY . .
 COPY --from=ui /src/internal/web/public ./internal/web/public
 RUN CGO_ENABLED=0 go build -o /boreas ./cmd/boreas
 
-FROM alpine:latest
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app

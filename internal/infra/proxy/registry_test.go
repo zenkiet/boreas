@@ -181,7 +181,7 @@ func TestRegistryInjectsTheDeviceShimForMobileTasks(t *testing.T) {
 	host, port := serverAddress(t, upstream.URL)
 	registry := New(0, 0)
 	defer registry.CloseIdleConnections()
-	registry.Mobile = func(_ context.Context, project, task string) bool { return project == "shop" && task == "t1" }
+	registry.SetMobile("shop", "t1", true)
 	for _, task := range []string{"t1", "t2"} {
 		if err := registry.Register("shop", task, host, port); err != nil {
 			t.Fatal(err)
@@ -205,18 +205,15 @@ func TestRegistryInjectsTheDeviceShimForMobileTasks(t *testing.T) {
 func TestRegistryConcurrentAccess(t *testing.T) {
 	registry := New(0, 0)
 	var wg sync.WaitGroup
-	for i := 0; i < 100; i++ {
-		wg.Add(2)
-		go func(i int) {
-			defer wg.Done()
+	for i := range 100 {
+		wg.Go(func() {
 			task := fmt.Sprintf("id-%d", i)
 			_ = registry.Register("team", task, "127.0.0.1", 8000+i)
 			registry.Unregister("team", task)
-		}(i)
-		go func(i int) {
-			defer wg.Done()
+		})
+		wg.Go(func() {
 			registry.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, fmt.Sprintf("/team/id-%d/", i), nil))
-		}(i)
+		})
 	}
 	wg.Wait()
 }

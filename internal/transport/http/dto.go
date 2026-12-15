@@ -335,7 +335,7 @@ type createProjectRequest struct {
 type updateProjectRequest struct {
 	Project              string             `json:"-" path:"project" example:"demo"`
 	Name                 *string            `json:"name,omitempty"`
-	RegistryCredentialID nullableUUID       `json:"registry_credential_id,omitempty"`
+	RegistryCredentialID nullableUUID       `json:"registry_credential_id,omitzero"`
 	DefaultImage         *string            `json:"default_image,omitempty" example:"nginx:alpine"`
 	DefaultPort          *int               `json:"default_port,omitempty" example:"80"`
 	DefaultEnv           *map[string]string `json:"default_env,omitempty"`

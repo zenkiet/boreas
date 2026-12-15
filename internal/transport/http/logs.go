@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/zenkiet/boreas/internal/core"
 )
 
@@ -27,7 +27,6 @@ const heartbeatInterval = 15 * time.Second
 func sse[T any](w http.ResponseWriter, r *http.Request, events <-chan T, encode func(T) (string, any)) bool {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no") // nginx would otherwise hold events back
 	w.WriteHeader(http.StatusOK)
 	rc := http.NewResponseController(w)

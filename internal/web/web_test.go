@@ -1,31 +1,66 @@
 package web
 
 import (
+	"bytes"
 	"compress/gzip"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
+func gzipBytes(t *testing.T, raw string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := io.WriteString(zw, raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func testHandler(t *testing.T) http.Handler {
+	t.Helper()
+	const indexHTML = "<!doctype html><html><body>index</body></html>"
+	return handler(fstest.MapFS{
+		"index.html":         {Data: []byte(indexHTML)},
+		"index.html.gz":      {Data: gzipBytes(t, indexHTML)},
+		"index.html.br":      {Data: []byte("fake-brotli-index")},
+		"200.html":           {Data: []byte("<!doctype html><html><body>shell</body></html>")},
+		"robots.txt":         {Data: []byte("User-agent: *\n")},
+		"llms.txt":           {Data: []byte("# Boreas\n")},
+		"_app/version.json":  {Data: []byte(`{"version":"1"}`)},
+		"legal/privacy.html": {Data: []byte("<!doctype html><html><body>privacy</body></html>")},
+	})
+}
+
 func TestHandlerServesFilesAndFallsBackToShell(t *testing.T) {
-	h := Handler()
+	h := testHandler(t)
 	for path, contentType := range map[string]string{
 		"/":                        "text/html",
 		"/robots.txt":              "text/plain",
 		"/_app/version.json":       "application/json",
 		"/blogic-view/pos-express": "text/html",
+		"/legal/privacy":           "text/html",
 	} {
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if got := rr.Header().Get("Content-Type"); rr.Code != http.StatusOK || !strings.HasPrefix(got, contentType) {
-			t.Fatalf("%s: status=%d type=%q, want 200 %s (run 'make frontend')", path, rr.Code, got, contentType)
+			t.Fatalf("%s: status=%d type=%q, want 200 %s", path, rr.Code, got, contentType)
 		}
 	}
 }
 
 func TestHandlerServesThePrerenderedLegalPages(t *testing.T) {
+	if _, err := fs.Stat(files, "public/index.html"); err != nil {
+		t.Skip("embedded frontend not built (run 'make frontend')")
+	}
 	for path, want := range map[string]string{
 		"/legal/privacy": "Bora&#39;s voice",
 		"/legal/help":    "Connecting to a server",
@@ -39,12 +74,12 @@ func TestHandlerServesThePrerenderedLegalPages(t *testing.T) {
 }
 
 func TestHandlerRevalidatesFilesByETag(t *testing.T) {
-	h := Handler()
+	h := testHandler(t)
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/robots.txt", nil))
 	etag := rr.Header().Get("ETag")
 	if etag == "" || rr.Header().Get("Cache-Control") != "no-cache" {
-		t.Fatalf("headers = %v, want an ETag and no-cache (run 'make frontend')", rr.Header())
+		t.Fatalf("headers = %v, want an ETag and no-cache", rr.Header())
 	}
 	request := httptest.NewRequest(http.MethodGet, "/robots.txt", nil)
 	request.Header.Set("If-None-Match", etag)
@@ -56,7 +91,7 @@ func TestHandlerRevalidatesFilesByETag(t *testing.T) {
 }
 
 func TestHandlerServesPrecompressedFiles(t *testing.T) {
-	h := Handler()
+	h := testHandler(t)
 	for accept, want := range map[string]string{"gzip, deflate, br, zstd": "br", "gzip": "gzip", "": ""} {
 		request := httptest.NewRequest(http.MethodGet, "/", nil)
 		request.Header.Set("Accept-Encoding", accept)
@@ -64,7 +99,7 @@ func TestHandlerServesPrecompressedFiles(t *testing.T) {
 		h.ServeHTTP(rr, request)
 		header := rr.Header()
 		if header.Get("Content-Encoding") != want || !strings.HasPrefix(header.Get("Content-Type"), "text/html") || header.Get("Vary") != "Accept-Encoding" {
-			t.Fatalf("Accept-Encoding %q: headers = %v, want %q (run 'make frontend')", accept, header, want)
+			t.Fatalf("Accept-Encoding %q: headers = %v, want %q", accept, header, want)
 		}
 		if want == "gzip" {
 			body, err := gzip.NewReader(rr.Body)
@@ -79,7 +114,7 @@ func TestHandlerServesPrecompressedFiles(t *testing.T) {
 }
 
 func TestHandlerAnswersMissingFilesWith404(t *testing.T) {
-	h := Handler()
+	h := testHandler(t)
 	for path, want := range map[string]int{
 		"/favicon.ico": http.StatusNotFound, "/.well-known/ai-catalog.json": http.StatusNotFound,
 		"/llms.txt": http.StatusOK, "/portal/v1.2": http.StatusOK,
@@ -87,7 +122,7 @@ func TestHandlerAnswersMissingFilesWith404(t *testing.T) {
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if rr.Code != want {
-			t.Fatalf("%s = %d, want %d (run 'make frontend')", path, rr.Code, want)
+			t.Fatalf("%s = %d, want %d", path, rr.Code, want)
 		}
 	}
 }

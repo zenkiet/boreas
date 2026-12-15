@@ -377,8 +377,7 @@ func (h *Handler) listNotifications(w http.ResponseWriter, r *http.Request) {
 		before = &id
 	}
 	if r.PathValue("project") != "" {
-		id := accessFrom(r.Context()).Project.ID
-		projectID = &id
+		projectID = new(accessFrom(r.Context()).Project.ID)
 	}
 	notifications, err := h.projects.Notifications(r.Context(), userFrom(r.Context()), projectID, before, limit)
 	result := convert(notifications, func(n core.Notification) notificationDTO {
@@ -518,7 +517,11 @@ func (h *Handler) getBoraImage(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) readImage(w http.ResponseWriter, r *http.Request) ([]byte, string, bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageBytes))
 	if err != nil {
-		writeServiceError(w, h.logger, errors.Join(core.ErrInvalidInput, errors.New("image must be at most 5 MiB")))
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			writeServiceError(w, h.logger, errors.Join(core.ErrInvalidInput, errors.New("image must be at most 5 MiB")))
+			return nil, "", false
+		}
+		writeServiceError(w, h.logger, err)
 		return nil, "", false
 	}
 	return body, http.DetectContentType(body), true

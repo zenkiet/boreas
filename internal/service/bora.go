@@ -523,11 +523,14 @@ func number(n string) string {
 }
 
 func dotted(n string) string {
-	parts := strings.Split(n, ".")
-	for i, part := range parts {
-		parts[i] = spell(part)
+	var out strings.Builder
+	for part := range strings.SplitSeq(n, ".") {
+		if out.Len() > 0 {
+			out.WriteString(" chấm ")
+		}
+		out.WriteString(spell(part))
 	}
-	return strings.Join(parts, " chấm ")
+	return out.String()
 }
 
 // spell reads a leading zero, or an id too long to be a quantity, digit by digit.
@@ -550,9 +553,10 @@ func viNumber(n uint64) string {
 	for i := 0; n > 0; i++ {
 		g := int(n % 1000)
 		if n /= 1000; g > 0 {
-			groups = append([]string{strings.TrimSpace(hundreds(g, n > 0) + " " + scales[i])}, groups...)
+			groups = append(groups, strings.TrimSpace(hundreds(g, n > 0)+" "+scales[i]))
 		}
 	}
+	slices.Reverse(groups)
 	return strings.Join(groups, " ")
 }
 

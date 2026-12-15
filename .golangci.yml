@@ -8,10 +8,14 @@ linters:
   default: none
   enable:
     - bodyclose
+    - errorlint
+    - fatcontext
+    - gocritic
     - govet
     - ineffassign
+    - modernize
+    - nilerr
     - unused
-    - gocritic
 
 formatters:
   enable:

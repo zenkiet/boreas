@@ -1,4 +1,4 @@
-FROM alpine:latest
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app

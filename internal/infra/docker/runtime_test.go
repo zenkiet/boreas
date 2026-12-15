@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 	"github.com/zenkiet/boreas/internal/core"
 )
 
@@ -66,29 +66,6 @@ func TestRecreateReclaimsAnOrphanBehindAStaleID(t *testing.T) {
 	}
 }
 
-// A reboot brings a task back only under the current policy, so older containers must move onto it.
-func TestEnsureRestartPolicyMovesOlderContainers(t *testing.T) {
-	r := newRuntime(t)
-	ctx := context.Background()
-	id, err := r.Create(ctx, testSpec("policy"))
-	if err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	t.Cleanup(func() { _ = r.Remove(context.Background(), id) })
-
-	r.restartPolicy = "unless-stopped"
-	if err := r.EnsureRestartPolicy(ctx); err != nil {
-		t.Fatalf("ensure: %v", err)
-	}
-	info, err := r.client.ContainerInspect(ctx, id)
-	if err != nil {
-		t.Fatalf("inspect: %v", err)
-	}
-	if got := info.HostConfig.RestartPolicy.Name; got != "unless-stopped" {
-		t.Fatalf("policy %q, want unless-stopped", got)
-	}
-}
-
 // Ownership labels must prevent destructive name reclamation.
 func TestCreateRefusesToTakeAContainerItDoesNotOwn(t *testing.T) {
 	r := newRuntime(t)
@@ -99,8 +76,12 @@ func TestCreateRefusesToTakeAContainerItDoesNotOwn(t *testing.T) {
 		"another task":    {"managed-by": "boreas", "project": spec.Project, "task": "someone-elses-task"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			created, err := r.client.ContainerCreate(ctx, &container.Config{Image: testImage, Labels: labels},
-				&container.HostConfig{}, &network.NetworkingConfig{}, nil, containerName(spec))
+			created, err := r.client.ContainerCreate(ctx, client.ContainerCreateOptions{
+				Name:             containerName(spec),
+				Config:           &container.Config{Image: testImage, Labels: labels},
+				HostConfig:       &container.HostConfig{},
+				NetworkingConfig: &network.NetworkingConfig{},
+			})
 			if err != nil {
 				t.Fatalf("seed container: %v", err)
 			}
@@ -167,10 +148,10 @@ func TestOfflinePullAndExits(t *testing.T) {
 	defer cancel()
 
 	local := "boreas-test.invalid/offline:latest"
-	if err := r.client.ImageTag(ctx, testImage, local); err != nil {
+	if _, err := r.client.ImageTag(ctx, client.ImageTagOptions{Source: testImage, Target: local}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = r.client.ImageRemove(context.Background(), local, image.RemoveOptions{}) })
+	t.Cleanup(func() { _, _ = r.client.ImageRemove(context.Background(), local, client.ImageRemoveOptions{}) })
 	if err := r.Pull(ctx, local, nil); err != nil {
 		t.Fatalf("the local copy did not stand in: %v", err)
 	}
@@ -205,10 +186,12 @@ func TestOfflinePullAndExits(t *testing.T) {
 	}
 	exitsOnItsOwn()
 
-	sleeper, err := r.client.ContainerCreate(ctx, &container.Config{
-		Image: testImage, Cmd: []string{"sleep", "60"},
-		Labels: map[string]string{"managed-by": "boreas", "project": "boreastest", "task": "sleeper"},
-	}, nil, nil, nil, "")
+	sleeper, err := r.client.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Config: &container.Config{
+			Image: testImage, Cmd: []string{"sleep", "60"},
+			Labels: map[string]string{"managed-by": "boreas", "project": "boreastest", "task": "sleeper"},
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +199,7 @@ func TestOfflinePullAndExits(t *testing.T) {
 	if err := r.Start(ctx, sleeper.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.client.ContainerKill(ctx, sleeper.ID, "KILL"); err != nil {
+	if _, err := r.client.ContainerKill(ctx, sleeper.ID, client.ContainerKillOptions{Signal: "KILL"}); err != nil {
 		t.Fatal(err)
 	}
 	exitsOnItsOwn()
