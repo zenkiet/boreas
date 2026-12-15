@@ -106,6 +106,7 @@ paths:
         content:
           image/*:
             schema:
+              format: binary
               type: string
       responses:
         "200":
@@ -1049,6 +1050,8 @@ paths:
               schema:
                 type: string
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -1136,6 +1139,7 @@ paths:
         content:
           image/*:
             schema:
+              format: binary
               type: string
       responses:
         "201":
@@ -1194,6 +1198,7 @@ paths:
           content:
             image/*:
               schema:
+                format: binary
                 type: string
           description: OK
         "400":
@@ -1715,6 +1720,8 @@ paths:
               schema:
                 type: string
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -4326,6 +4333,7 @@ paths:
           content:
             image/*:
               schema:
+                format: binary
                 type: string
           description: OK
         "400":
@@ -5759,16 +5767,12 @@ components:
         answers:
           items:
             $ref: '#/components/schemas/SpecAnswer'
-          nullable: true
           type: array
         note:
           maxLength: 2000
           type: string
         round:
           type: integer
-      required:
-      - round
-      - answers
       type: object
     SpecCapability:
       properties:

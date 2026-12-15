@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -113,25 +114,14 @@ func run(logger *slog.Logger) error {
 	routes.Fallback = fallback
 	defer routes.CloseIdleConnections()
 
+	var bg sync.WaitGroup
 	sender := fcm.NewSender(pushRelayURL, cfg.PushKey, push.Tokens, push.DeleteTokens, logger)
 	teamSender := apprise.New(cfg.TeamNotifyURL(), notifyTimeout)
-	notify := notifier(notifications.Create, events, sender.Send, teamSender.Send, logger)
+	notify := notifier(&bg, notifications.Create, events, sender.Send, teamSender.Send, logger)
 
 	projects := service.NewProjectService(projectStore, credentials, notifications, grants, taskStore, runtime.MakeFolder)
 	projects.Notify = notify
 	projects.Users = users
-	projects.Conversations, projects.Specs, projects.Changed = pginfra.NewBoraStore(pool), pginfra.NewSpecStore(pool), events.Publish
-	if cfg.Sourcebot.Enabled() {
-		projects.Code = sourcebot.New(cfg.Sourcebot.URL, cfg.Sourcebot.APIKey)
-	}
-	if cfg.AI.Enabled() {
-		projects.Assist = assistant(llm.New(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model), logger)
-		projects.Plan = assistant(llm.New(cfg.AI.BaseURL, cfg.AI.APIKey, cmp.Or(cfg.AI.PlanModel, cfg.AI.Model), option.WithRequestTimeout(planTimeout)), logger)
-	}
-	if cfg.S3.Enabled() {
-		store := s3.New(cfg.S3.Endpoint, cfg.S3.Bucket, cfg.S3.Region, cfg.S3.AccessKeyID, cfg.S3.SecretAccessKey)
-		projects.Images, auth.Avatars = store, store
-	}
 	tasks := service.NewTaskService(
 		runtime, taskStore, projectStore, credentials, routes,
 		tcpReady(time.Second),
@@ -141,13 +131,25 @@ func run(logger *slog.Logger) error {
 			Notify:           notify,
 		},
 	)
-	projects.Logs, projects.Metrics = taskLogs(tasks), tasks.Metrics
+	boraCfg := service.BoraConfig{Logs: taskLogs(tasks), Metrics: tasks.Metrics, Changed: events.Publish}
+	if cfg.Sourcebot.Enabled() {
+		boraCfg.Code = sourcebot.New(cfg.Sourcebot.URL, cfg.Sourcebot.APIKey)
+	}
+	if cfg.AI.Enabled() {
+		boraCfg.Assist = assistant(llm.New(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model), logger)
+		boraCfg.Plan = assistant(llm.New(cfg.AI.BaseURL, cfg.AI.APIKey, cmp.Or(cfg.AI.PlanModel, cfg.AI.Model), option.WithRequestTimeout(planTimeout)), logger)
+	}
+	if cfg.S3.Enabled() {
+		store := s3.New(cfg.S3.Endpoint, cfg.S3.Bucket, cfg.S3.Region, cfg.S3.AccessKeyID, cfg.S3.SecretAccessKey)
+		boraCfg.Images, auth.Avatars = store, store
+	}
+	bora := service.NewBoraService(projects, pginfra.NewBoraStore(pool), pginfra.NewSpecStore(pool), boraCfg)
 	if err := tasks.Reconcile(startupCtx); err != nil {
 		logger.Warn("startup reconciliation completed with warnings", "error", err)
 	}
 
 	handler := httptransport.ApplicationHandler(
-		httptransport.APIHandler(tasks, auth, projects, push, events, version, logger),
+		httptransport.APIHandler(tasks, auth, projects, bora, push, events, version, logger),
 		routes,
 		logger,
 	)
@@ -159,7 +161,8 @@ func run(logger *slog.Logger) error {
 		IdleTimeout:       120 * time.Second,
 	}
 	server.RegisterOnShutdown(events.Close)
-	server.RegisterOnShutdown(projects.StopAllBora)
+	server.RegisterOnShutdown(bora.StopAllBora)
+	server.RegisterOnShutdown(tasks.Close)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -188,10 +191,23 @@ func run(logger *slog.Logger) error {
 		err = <-serverErrors
 	case err = <-serverErrors:
 	}
+	waitGroup(&bg, shutdownTimeout)
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("HTTP server: %w", err)
 	}
 	return nil
+}
+
+func waitGroup(wg *sync.WaitGroup, timeout time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
 }
 
 func relay(logger *slog.Logger) error {
@@ -207,8 +223,30 @@ func relay(logger *slog.Logger) error {
 		return err
 	}
 	logger.Info("relaying push", "addr", cfg.ListenAddr(), "clients", len(cfg.PushClients))
-	server := &http.Server{Addr: cfg.ListenAddr(), Handler: fcm.Relay(client, cfg.PushClients, logger), ReadHeaderTimeout: 10 * time.Second}
-	return server.ListenAndServe()
+	server := &http.Server{
+		Addr:              cfg.ListenAddr(),
+		Handler:           fcm.Relay(client, cfg.PushClients, logger),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	serverErrors := make(chan error, 1)
+	go func() { serverErrors <- server.ListenAndServe() }()
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("graceful shutdown: %w", err)
+		}
+		err = <-serverErrors
+	case err = <-serverErrors:
+	}
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("HTTP server: %w", err)
+	}
+	return nil
 }
 
 func tcpReady(timeout time.Duration) func(context.Context, string) error {
@@ -258,20 +296,20 @@ func (b *newest) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func notifier(record func(context.Context, core.Notification) (core.Notification, error), events *httptransport.Hub,
+func notifier(bg *sync.WaitGroup, record func(context.Context, core.Notification) (core.Notification, error), events *httptransport.Hub,
 	push, team func(context.Context, core.Notification) error, logger *slog.Logger,
 ) func(context.Context, core.Notification) {
 	return func(ctx context.Context, n core.Notification) {
 		ctx = context.WithoutCancel(ctx)
-		go func() {
+		bg.Go(func() {
 			deliver(ctx, notifyTimeout, "record notification", func(ctx context.Context, n core.Notification) error {
 				_, err := record(ctx, n)
 				return err
 			}, n, logger)
 			events.Publish() // the fleet's last deploy reads this row
-			go deliver(ctx, pushTimeout, "push notification", push, n, logger)
+			bg.Go(func() { deliver(ctx, pushTimeout, "push notification", push, n, logger) })
 			deliver(ctx, notifyTimeout, "team notification", team, n, logger)
-		}()
+		})
 	}
 }
 

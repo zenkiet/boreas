@@ -39,6 +39,8 @@ type route struct {
 	status      int
 	contentType string
 	extraErrors []int
+	// empty adds a 204 No Content response for follow streams that answer 204 when idle.
+	empty bool
 	// quiet writes skip the change signal: a conversation is private, so it must not wake everyone's fleet.
 	quiet bool
 }
@@ -407,7 +409,7 @@ var routeTable = [...]route{
 		tag: "bora", summary: "Follow a running turn",
 		description: "Replays the running turn of a conversation from its start, then follows it. " + boraStream +
 			" 204 when no turn runs.",
-		req: new(idPath), resp: new(string), contentType: "text/event-stream", extraErrors: []int{http.StatusBadRequest},
+		req: new(idPath), resp: new(string), contentType: "text/event-stream", extraErrors: []int{http.StatusBadRequest}, empty: true,
 	},
 	{
 		method: http.MethodPost, path: "/api/v1/bora/conversations/{id}/stop", access: accessSession, handler: (*Handler).stopConversation,
@@ -514,7 +516,7 @@ var routeTable = [...]route{
 			"with a JSON data line: step {key, text, done}, key naming the step (research, brief, plan:<project>, tests) and done " +
 			"true once it is over; then done {} once the spec is saved, error {status, kind, message}, or stopped {}. A dropped " +
 			"connection does not stop the step, and a comment heartbeat fills idle time. 204 when no step runs. " + readSSE,
-		req: new(idPath), resp: new(string), contentType: "text/event-stream", extraErrors: []int{http.StatusBadRequest, http.StatusNotFound},
+		req: new(idPath), resp: new(string), contentType: "text/event-stream", extraErrors: []int{http.StatusBadRequest, http.StatusNotFound}, empty: true,
 	},
 	{
 		method: http.MethodPost, path: "/api/v1/bora/specs/{id}/stop", access: accessSession, handler: (*Handler).stopSpec,

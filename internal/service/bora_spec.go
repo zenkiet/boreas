@@ -60,7 +60,7 @@ type specRun struct {
 	spec core.BoraSpec
 }
 
-func (s *ProjectService) StartSpec(ctx context.Context, actor core.User, key string, slugs []string, ticket string) (core.BoraSpec, error) {
+func (s *BoraService) StartSpec(ctx context.Context, actor core.User, key string, slugs []string, ticket string) (core.BoraSpec, error) {
 	slugs, ticket = slices.Compact(slices.Sorted(slices.Values(slugs))), strings.TrimSpace(core.Redact(ticket))
 	if n := utf8.RuneCountInString(ticket); core.ValidateTaskName(key) != nil || len(slugs) == 0 || len(slugs) > specProjects || n == 0 || n > ticketRunes {
 		return core.BoraSpec{}, errors.Join(core.ErrInvalidInput, errors.New("key must be a task name, projects 1 to 5 slugs and ticket 1 to 20000 characters"))
@@ -84,7 +84,7 @@ func (s *ProjectService) StartSpec(ctx context.Context, actor core.User, key str
 	return s.runSpec(ctx, b, spec, core.SpecResearching, (*specRun).interview)
 }
 
-func (s *ProjectService) AnswerSpec(ctx context.Context, actor core.User, id uuid.UUID, round int, answers []core.SpecAnswer, note string) (core.BoraSpec, error) {
+func (s *BoraService) AnswerSpec(ctx context.Context, actor core.User, id uuid.UUID, round int, answers []core.SpecAnswer, note string) (core.BoraSpec, error) {
 	spec, b, err := s.movable(ctx, actor, id)
 	note = strings.TrimSpace(core.Redact(note))
 	rounds := spec.Body.Rounds
@@ -108,7 +108,7 @@ func (s *ProjectService) AnswerSpec(ctx context.Context, actor core.User, id uui
 	return s.runSpec(ctx, b, spec, core.SpecResearching, (*specRun).interview)
 }
 
-func (s *ProjectService) WriteSpec(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, error) {
+func (s *BoraService) WriteSpec(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, error) {
 	spec, b, err := s.movable(ctx, actor, id)
 	if err != nil {
 		return spec, err
@@ -119,7 +119,7 @@ func (s *ProjectService) WriteSpec(ctx context.Context, actor core.User, id uuid
 	return s.runSpec(ctx, b, spec, core.SpecWriting, (*specRun).write)
 }
 
-func (s *ProjectService) RetrySpec(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, error) {
+func (s *BoraService) RetrySpec(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, error) {
 	spec, b, err := s.movable(ctx, actor, id)
 	if err != nil {
 		return spec, err
@@ -133,21 +133,21 @@ func (s *ProjectService) RetrySpec(ctx context.Context, actor core.User, id uuid
 	return s.runSpec(ctx, b, spec, spec.State, work)
 }
 
-func (s *ProjectService) BoraSpec(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, error) {
-	spec, err := s.Specs.Get(ctx, actor.ID, actor.IsAdmin(), id)
+func (s *BoraService) BoraSpec(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, error) {
+	spec, err := s.specs.Get(ctx, actor.ID, actor.IsAdmin(), id)
 	spec.Running = s.specTurn(id) != nil
 	return spec, wrap("get spec", err)
 }
 
-func (s *ProjectService) BoraSpecs(ctx context.Context, actor core.User, project, key string) ([]core.BoraSpec, error) {
-	specs, err := s.Specs.List(ctx, actor.ID, actor.IsAdmin(), project, key)
+func (s *BoraService) BoraSpecs(ctx context.Context, actor core.User, project, key string) ([]core.BoraSpec, error) {
+	specs, err := s.specs.List(ctx, actor.ID, actor.IsAdmin(), project, key)
 	for i := range specs {
 		specs[i].Running = s.specTurn(specs[i].ID) != nil
 	}
 	return specs, wrap("list specs", err)
 }
 
-func (s *ProjectService) FollowSpec(ctx context.Context, actor core.User, id uuid.UUID) (<-chan BoraEvent, error) {
+func (s *BoraService) FollowSpec(ctx context.Context, actor core.User, id uuid.UUID) (<-chan BoraEvent, error) {
 	_, err := s.BoraSpec(ctx, actor, id)
 	if t := s.specTurn(id); err == nil && t != nil {
 		return t.follow(ctx), nil
@@ -155,7 +155,7 @@ func (s *ProjectService) FollowSpec(ctx context.Context, actor core.User, id uui
 	return nil, err
 }
 
-func (s *ProjectService) StopSpec(ctx context.Context, actor core.User, id uuid.UUID) error {
+func (s *BoraService) StopSpec(ctx context.Context, actor core.User, id uuid.UUID) error {
 	spec, err := s.BoraSpec(ctx, actor, id)
 	switch {
 	case err != nil:
@@ -169,7 +169,7 @@ func (s *ProjectService) StopSpec(ctx context.Context, actor core.User, id uuid.
 	return nil
 }
 
-func (s *ProjectService) DeleteSpec(ctx context.Context, actor core.User, id uuid.UUID) error {
+func (s *BoraService) DeleteSpec(ctx context.Context, actor core.User, id uuid.UUID) error {
 	spec, err := s.BoraSpec(ctx, actor, id)
 	switch {
 	case err != nil:
@@ -180,7 +180,7 @@ func (s *ProjectService) DeleteSpec(ctx context.Context, actor core.User, id uui
 	if t := s.specTurn(id); t != nil {
 		t.cancel()
 	}
-	if err := s.Specs.Delete(ctx, id); err != nil {
+	if err := s.specs.Delete(ctx, id); err != nil {
 		return wrap("delete spec", err)
 	}
 	return nil
@@ -190,7 +190,7 @@ func owns(actor core.User, spec core.BoraSpec) bool {
 	return actor.IsAdmin() || spec.CreatedBy != nil && *spec.CreatedBy == actor.ID
 }
 
-func (s *ProjectService) ExportSpec(ctx context.Context, actor core.User, id uuid.UUID, project, origin string) (string, error) {
+func (s *BoraService) ExportSpec(ctx context.Context, actor core.User, id uuid.UUID, project, origin string) (string, error) {
 	spec, err := s.BoraSpec(ctx, actor, id)
 	i := slices.IndexFunc(spec.Body.Plans, func(p core.SpecPlan) bool { return p.Project == project })
 	switch {
@@ -204,7 +204,7 @@ func (s *ProjectService) ExportSpec(ctx context.Context, actor core.User, id uui
 	return openSpec(spec, spec.Body.Plans[i], origin), nil
 }
 
-func (s *ProjectService) movable(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, *bora, error) {
+func (s *BoraService) movable(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraSpec, *bora, error) {
 	spec, err := s.BoraSpec(ctx, actor, id)
 	switch {
 	case err != nil:
@@ -216,7 +216,7 @@ func (s *ProjectService) movable(ctx context.Context, actor core.User, id uuid.U
 	return spec, b, err
 }
 
-func (s *ProjectService) specBora(ctx context.Context, actor core.User, key string, slugs []string) (*bora, error) {
+func (s *BoraService) specBora(ctx context.Context, actor core.User, key string, slugs []string) (*bora, error) {
 	b, err := s.newBora(ctx, actor, core.BoraAbout{Kind: "fleet"}, false)
 	if err != nil {
 		return nil, err
@@ -237,7 +237,7 @@ func (s *ProjectService) specBora(ctx context.Context, actor core.User, key stri
 	return b, nil
 }
 
-func (s *ProjectService) specTurn(id uuid.UUID) *boraTurn {
+func (s *BoraService) specTurn(id uuid.UUID) *boraTurn {
 	s.turnsMu.Lock()
 	defer s.turnsMu.Unlock()
 	if t := s.turns[id]; t != nil && t.spec {
@@ -246,7 +246,7 @@ func (s *ProjectService) specTurn(id uuid.UUID) *boraTurn {
 	return nil
 }
 
-func (s *ProjectService) runSpec(ctx context.Context, b *bora, spec core.BoraSpec, to core.SpecState, work func(*specRun, context.Context) error) (core.BoraSpec, error) {
+func (s *BoraService) runSpec(ctx context.Context, b *bora, spec core.BoraSpec, to core.SpecState, work func(*specRun, context.Context) error) (core.BoraSpec, error) {
 	if s.Plan == nil {
 		return spec, core.ErrConflict
 	}
@@ -258,7 +258,7 @@ func (s *ProjectService) runSpec(ctx context.Context, b *bora, spec core.BoraSpe
 		cancel()
 		return spec, err
 	}
-	if err := s.Specs.Save(ctx, spec, from); err != nil {
+	if err := s.specs.Save(ctx, spec, from); err != nil {
 		s.leave(t)
 		cancel()
 		return spec, wrap("save spec", err)
@@ -270,13 +270,13 @@ func (s *ProjectService) runSpec(ctx context.Context, b *bora, spec core.BoraSpe
 			err := work(r, ctx)
 			persistCtx := context.WithoutCancel(ctx)
 			if err == nil {
-				err = wrap("save spec", s.Specs.Save(persistCtx, r.spec, to))
+				err = wrap("save spec", s.specs.Save(persistCtx, r.spec, to))
 			}
 			if err != nil {
 				if by := t.stopper.Load(); by != nil {
-					_ = s.Specs.Halt(persistCtx, t.id, core.SpecStopped, by)
+					_ = s.specs.Halt(persistCtx, t.id, core.SpecStopped, by)
 				} else if ctx.Err() == nil {
-					_ = s.Specs.Halt(persistCtx, t.id, core.SpecStepFailed, nil)
+					_ = s.specs.Halt(persistCtx, t.id, core.SpecStepFailed, nil)
 				}
 			}
 			return BoraEvent{Name: "done"}, err
@@ -286,8 +286,8 @@ func (s *ProjectService) runSpec(ctx context.Context, b *bora, spec core.BoraSpe
 	return spec, nil
 }
 
-func (s *ProjectService) specEnded(ctx context.Context, t *boraTurn) {
-	if spec, err := s.Specs.Get(ctx, uuid.Nil, true, t.id); err == nil && s.Notify != nil {
+func (s *BoraService) specEnded(ctx context.Context, t *boraTurn) {
+	if spec, err := s.specs.Get(ctx, uuid.Nil, true, t.id); err == nil && s.projects.Notify != nil {
 		s.tellSpec(ctx, spec, t.stopper.Load())
 	}
 	if s.Changed != nil {
@@ -295,7 +295,7 @@ func (s *ProjectService) specEnded(ctx context.Context, t *boraTurn) {
 	}
 }
 
-func (s *ProjectService) tellSpec(ctx context.Context, spec core.BoraSpec, stopper *uuid.UUID) {
+func (s *BoraService) tellSpec(ctx context.Context, spec core.BoraSpec, stopper *uuid.UUID) {
 	kind, event, detail := specNews(spec)
 	told := map[uuid.UUID]bool{}
 	tell := func(slug string, id uuid.UUID) {
@@ -303,14 +303,14 @@ func (s *ProjectService) tellSpec(ctx context.Context, spec core.BoraSpec, stopp
 			return
 		}
 		told[id] = true
-		if project, err := s.Get(ctx, slug); err == nil && s.seesSpec(ctx, id, spec.ID) {
+		if project, err := s.projects.Get(ctx, slug); err == nil && s.seesSpec(ctx, id, spec.ID) {
 			n := notification(ctx, project, spec.Key, kind, event, detail)
 			n.UserID, n.ActorID, n.SpecID = &id, stopper, &spec.ID
-			s.Notify(ctx, n)
+			s.projects.Notify(ctx, n)
 		}
 	}
 	for i, projectID := range spec.Projects {
-		task, _ := s.tasks.GetByName(ctx, projectID, spec.Key)
+		task, _ := s.projects.tasks.GetByName(ctx, projectID, spec.Key)
 		for _, a := range task.Assignees {
 			if a.Role == core.ProjectRoleMember {
 				tell(spec.Slugs[i], a.UserID)
@@ -322,13 +322,13 @@ func (s *ProjectService) tellSpec(ctx context.Context, spec core.BoraSpec, stopp
 	}
 }
 
-func (s *ProjectService) seesSpec(ctx context.Context, userID, id uuid.UUID) bool {
+func (s *BoraService) seesSpec(ctx context.Context, userID, id uuid.UUID) bool {
 	admin := false
-	if s.Users != nil {
-		user, err := s.Users.Get(ctx, userID)
+	if s.projects.Users != nil {
+		user, err := s.projects.Users.Get(ctx, userID)
 		admin = err == nil && user.IsAdmin()
 	}
-	_, err := s.Specs.Get(ctx, userID, admin, id)
+	_, err := s.specs.Get(ctx, userID, admin, id)
 	return err == nil
 }
 

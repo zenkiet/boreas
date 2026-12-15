@@ -358,7 +358,7 @@ func (b *bora) activity(ctx context.Context, in args) (string, error) {
 	// one query per project keeps grant-only projects out of the limit; one SQL query if it shows.
 	var events []core.Notification
 	for _, acc := range scope {
-		list, err := b.s.Notifications(ctx, b.actor, &acc.Project.ID, nil, limit)
+		list, err := b.s.projects.Notifications(ctx, b.actor, &acc.Project.ID, nil, limit)
 		if err != nil {
 			return "", errors.New("error: could not read the activity")
 		}
@@ -449,7 +449,7 @@ func (b *bora) listMembers(ctx context.Context, in args) (string, error) {
 		return "", err
 	}
 	b.step("Reading who is in " + in.Project + "…")
-	members, err := b.s.projects.ListMembers(ctx, acc.Project.ID)
+	members, err := b.s.projects.projects.ListMembers(ctx, acc.Project.ID)
 	if err != nil {
 		return "", errors.New("error: could not read the members")
 	}
@@ -470,7 +470,7 @@ func (b *bora) listGrants(ctx context.Context, in args) (string, error) {
 		return "", b.noTask(in.Project, in.Task)
 	}
 	b.step("Reading who holds " + in.Task + "…")
-	grants, err := b.s.grants.ListForTask(ctx, task.ID)
+	grants, err := b.s.projects.grants.ListForTask(ctx, task.ID)
 	if err != nil {
 		return "", errors.New("error: could not read the grants")
 	}
@@ -494,7 +494,7 @@ func (b *bora) projectSettings(ctx context.Context, in args) (string, error) {
 	}
 	// Administrators alone may list credentials, so only they learn the name.
 	if p.RegistryCredentialID != nil && b.actor.IsAdmin() {
-		if c, err := b.s.credentials.Get(ctx, *p.RegistryCredentialID); err == nil {
+		if c, err := b.s.projects.credentials.Get(ctx, *p.RegistryCredentialID); err == nil {
 			credential = c.Name
 		}
 	}
@@ -817,22 +817,22 @@ func (b *bora) person(ctx context.Context, acc core.ProjectAccess, in proposal, 
 	if b.actor.IsAdmin() {
 		nobody = errors.New("refused: there is no active user named " + in.Username)
 	}
-	if b.s.Users == nil {
+	if b.s.projects.Users == nil {
 		return nobody
 	}
-	user, err := b.s.Users.GetByUsername(ctx, in.Username)
+	user, err := b.s.projects.Users.GetByUsername(ctx, in.Username)
 	switch {
 	case errors.Is(err, core.ErrNotFound) || err == nil && user.Disabled():
 		return nobody
 	case err != nil:
 		return errors.New("error: could not look up " + in.Username)
 	}
-	members, err := b.s.projects.ListMembers(ctx, acc.Project.ID)
+	members, err := b.s.projects.projects.ListMembers(ctx, acc.Project.ID)
 	if err != nil {
 		return errors.New("error: could not read the members")
 	}
 	member := slices.ContainsFunc(members, func(m core.ProjectMember) bool { return m.UserID == user.ID })
-	granted, err := b.s.grants.AnyInProject(ctx, acc.Project.ID, user.ID)
+	granted, err := b.s.projects.grants.AnyInProject(ctx, acc.Project.ID, user.ID)
 	if err != nil {
 		return errors.New("error: could not read the grants")
 	}
@@ -857,7 +857,7 @@ func (b *bora) person(ctx context.Context, acc core.ProjectAccess, in proposal, 
 
 func (b *bora) holdsGrant(ctx context.Context, acc core.ProjectAccess, name string, user core.User) error {
 	task, _ := b.task(acc, name)
-	grants, err := b.s.grants.ListForTask(ctx, task.ID)
+	grants, err := b.s.projects.grants.ListForTask(ctx, task.ID)
 	if err != nil {
 		return errors.New("error: could not read the grants")
 	}
@@ -889,7 +889,7 @@ func (b *bora) credential(ctx context.Context, name string, action *core.BoraAct
 	if !b.actor.IsAdmin() {
 		return errors.New("refused: only an admin can change the registry credential")
 	}
-	credentials, err := b.s.credentials.List(ctx)
+	credentials, err := b.s.projects.credentials.List(ctx)
 	if err != nil {
 		return errors.New("error: could not read the registry credentials")
 	}

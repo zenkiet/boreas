@@ -170,15 +170,45 @@ func (t *boraTurn) follow(ctx context.Context) <-chan BoraEvent {
 	return out
 }
 
-func (s *ProjectService) BoraEnabled() bool { return s.Assist != nil }
+type BoraConfig struct {
+	Assist  func(ctx context.Context, userID uuid.UUID, ask core.Ask) (string, []string, error)
+	Plan    func(ctx context.Context, userID uuid.UUID, ask core.Ask) (string, []string, error)
+	Images  core.ObjectStore
+	Code    core.CodeIndex
+	Logs    func(ctx context.Context, project, task string, opts core.LogOptions) (string, error)
+	Metrics func(ctx context.Context, task string, accs ...core.ProjectAccess) (<-chan core.TaskMetric, error)
+	Changed func()
+}
 
-func (s *ProjectService) BoraImagesEnabled() bool { return s.Assist != nil && s.Images != nil }
+type BoraService struct {
+	projects      *ProjectService
+	conversations core.BoraStore
+	specs         core.SpecStore
+	BoraConfig
 
-func (s *ProjectService) CodeSearchEnabled() bool { return s.Assist != nil && s.Code != nil }
+	turnsMu sync.Mutex
+	turns   map[uuid.UUID]*boraTurn
+}
+
+func NewBoraService(projects *ProjectService, conversations core.BoraStore, specs core.SpecStore, cfg BoraConfig) *BoraService {
+	return &BoraService{
+		projects:      projects,
+		conversations: conversations,
+		specs:         specs,
+		BoraConfig:    cfg,
+		turns:         map[uuid.UUID]*boraTurn{},
+	}
+}
+
+func (s *BoraService) BoraEnabled() bool { return s.Assist != nil }
+
+func (s *BoraService) BoraImagesEnabled() bool { return s.Assist != nil && s.Images != nil }
+
+func (s *BoraService) CodeSearchEnabled() bool { return s.Assist != nil && s.Code != nil }
 
 // BoraServes reports, by access, whether Bora answers about its project: for members, and with code search set up
 // only where Sourcebot has a search context named after the project.
-func (s *ProjectService) BoraServes(ctx context.Context, accesses []core.ProjectAccess) []bool {
+func (s *BoraService) BoraServes(ctx context.Context, accesses []core.ProjectAccess) []bool {
 	served, slugs := make([]bool, len(accesses)), make([]string, len(accesses))
 	for i, acc := range accesses {
 		served[i], slugs[i] = acc.AllTasks, acc.Project.Slug
@@ -191,7 +221,7 @@ func (s *ProjectService) BoraServes(ctx context.Context, accesses []core.Project
 	return served
 }
 
-func (s *ProjectService) StartBora(ctx context.Context, actor core.User, about core.BoraAbout, question, screen string, images ...uuid.UUID) (<-chan BoraEvent, error) {
+func (s *BoraService) StartBora(ctx context.Context, actor core.User, about core.BoraAbout, question, screen string, images ...uuid.UUID) (<-chan BoraEvent, error) {
 	// Checked once, as sent: redacting the line may lengthen it past its limit.
 	if !validAbout(about) {
 		return nil, errInvalidAbout
@@ -202,12 +232,12 @@ func (s *ProjectService) StartBora(ctx context.Context, actor core.User, about c
 	}, question, screen, images)
 }
 
-func (s *ProjectService) AskBora(ctx context.Context, actor core.User, id uuid.UUID, question, screen string, images ...uuid.UUID) (<-chan BoraEvent, error) {
+func (s *BoraService) AskBora(ctx context.Context, actor core.User, id uuid.UUID, question, screen string, images ...uuid.UUID) (<-chan BoraEvent, error) {
 	// A conversation still on its first turn is not stored yet.
 	if s.turn(actor, id) != nil {
 		return nil, core.ErrConflict
 	}
-	conv, err := s.Conversations.Get(ctx, actor.ID, actor.IsAdmin(), id)
+	conv, err := s.conversations.Get(ctx, actor.ID, actor.IsAdmin(), id)
 	if err != nil {
 		return nil, wrap("get conversation", err)
 	}
@@ -215,7 +245,7 @@ func (s *ProjectService) AskBora(ctx context.Context, actor core.User, id uuid.U
 }
 
 // ask starts a turn in conv and follows it until ctx ends; the turn runs on until it is answered or stopped.
-func (s *ProjectService) ask(ctx context.Context, actor core.User, conv core.BoraConversation, question, screen string, images []uuid.UUID) (<-chan BoraEvent, error) {
+func (s *BoraService) ask(ctx context.Context, actor core.User, conv core.BoraConversation, question, screen string, images []uuid.UUID) (<-chan BoraEvent, error) {
 	question = strings.TrimSpace(question)
 	if n := utf8.RuneCountInString(question); n == 0 || n > 2000 || len(screen) > 2000 {
 		return nil, errors.Join(core.ErrInvalidInput, errors.New("question must be 1 to 2000 characters, and screen at most 2000 bytes"))
@@ -260,7 +290,7 @@ func (s *ProjectService) ask(ctx context.Context, actor core.User, conv core.Bor
 	return t.follow(ctx), nil
 }
 
-func (s *ProjectService) enter(t *boraTurn) error {
+func (s *BoraService) enter(t *boraTurn) error {
 	s.turnsMu.Lock()
 	defer s.turnsMu.Unlock()
 	mine, specs := 0, 0
@@ -282,13 +312,13 @@ func (s *ProjectService) enter(t *boraTurn) error {
 	return nil
 }
 
-func (s *ProjectService) leave(t *boraTurn) {
+func (s *BoraService) leave(t *boraTurn) {
 	s.turnsMu.Lock()
 	defer s.turnsMu.Unlock()
 	delete(s.turns, t.id)
 }
 
-func (s *ProjectService) runTurn(ctx context.Context, t *boraTurn, work func(context.Context) (BoraEvent, error)) {
+func (s *BoraService) runTurn(ctx context.Context, t *boraTurn, work func(context.Context) (BoraEvent, error)) {
 	defer t.cancel()
 	done, err := work(ctx)
 	s.leave(t)
@@ -304,7 +334,7 @@ func (s *ProjectService) runTurn(ctx context.Context, t *boraTurn, work func(con
 }
 
 // answer saves the question with its answer, or nothing.
-func (s *ProjectService) answer(ctx context.Context, t *boraTurn, b *bora, question, screen string) (BoraEvent, error) {
+func (s *BoraService) answer(ctx context.Context, t *boraTurn, b *bora, question, screen string) (BoraEvent, error) {
 	conv, n := t.conv, len(t.conv.Messages)
 	var history []core.ChatMessage
 	var ran []string
@@ -373,7 +403,7 @@ func (s *ProjectService) answer(ctx context.Context, t *boraTurn, b *bora, quest
 		conv.Title = cmp.Or(b.title, conv.Title)
 		done.Title = conv.Title
 	}
-	return done, wrap("save conversation", s.Conversations.Save(ctx, conv, []core.BoraMessage{asked, answered}))
+	return done, wrap("save conversation", s.conversations.Save(ctx, conv, []core.BoraMessage{asked, answered}))
 }
 
 // boraMessage starts every list empty rather than nil, so it is stored and sent as [].
@@ -586,7 +616,7 @@ func hundreds(n int, full bool) string {
 	return strings.Join(w, " ")
 }
 
-func (s *ProjectService) turn(actor core.User, id uuid.UUID) *boraTurn {
+func (s *BoraService) turn(actor core.User, id uuid.UUID) *boraTurn {
 	s.turnsMu.Lock()
 	defer s.turnsMu.Unlock()
 	if t := s.turns[id]; t != nil && t.user == actor.ID && !t.spec {
@@ -596,21 +626,21 @@ func (s *ProjectService) turn(actor core.User, id uuid.UUID) *boraTurn {
 }
 
 // FollowBora replays and follows the turn running in a conversation, if one is.
-func (s *ProjectService) FollowBora(ctx context.Context, actor core.User, id uuid.UUID) <-chan BoraEvent {
+func (s *BoraService) FollowBora(ctx context.Context, actor core.User, id uuid.UUID) <-chan BoraEvent {
 	if t := s.turn(actor, id); t != nil {
 		return t.follow(ctx)
 	}
 	return nil
 }
 
-func (s *ProjectService) StopBora(actor core.User, id uuid.UUID) {
+func (s *BoraService) StopBora(actor core.User, id uuid.UUID) {
 	if t := s.turn(actor, id); t != nil {
 		t.cancel()
 	}
 }
 
 // StopAllBora ends every turn, so their streams do not hold up a shutdown.
-func (s *ProjectService) StopAllBora() {
+func (s *BoraService) StopAllBora() {
 	s.turnsMu.Lock()
 	defer s.turnsMu.Unlock()
 	for _, t := range s.turns {
@@ -619,7 +649,7 @@ func (s *ProjectService) StopAllBora() {
 }
 
 // BoraConversations lists newest first, only matches of query when set; before is a next value it returned.
-func (s *ProjectService) BoraConversations(ctx context.Context, actor core.User, query, before string, limit int) ([]core.BoraConversation, string, error) {
+func (s *BoraService) BoraConversations(ctx context.Context, actor core.User, query, before string, limit int) ([]core.BoraConversation, string, error) {
 	var cursor core.BoraCursor
 	if before != "" {
 		at, id, _ := strings.Cut(before, "_")
@@ -633,7 +663,7 @@ func (s *ProjectService) BoraConversations(ctx context.Context, actor core.User,
 	if limit < 1 || limit > 200 {
 		return nil, "", errors.Join(core.ErrInvalidInput, errors.New("limit must be 1 to 200"))
 	}
-	list, err := s.Conversations.List(ctx, actor.ID, actor.IsAdmin(), query, cursor, limit+1)
+	list, err := s.conversations.List(ctx, actor.ID, actor.IsAdmin(), query, cursor, limit+1)
 	if err != nil {
 		return nil, "", wrap("list conversations", err)
 	}
@@ -651,9 +681,9 @@ func (s *ProjectService) BoraConversations(ctx context.Context, actor core.User,
 }
 
 // BoraConversation reads one conversation with its messages, a new one included while its first turn runs.
-func (s *ProjectService) BoraConversation(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraConversation, error) {
+func (s *BoraService) BoraConversation(ctx context.Context, actor core.User, id uuid.UUID) (core.BoraConversation, error) {
 	t := s.turn(actor, id)
-	c, err := s.Conversations.Get(ctx, actor.ID, actor.IsAdmin(), id)
+	c, err := s.conversations.Get(ctx, actor.ID, actor.IsAdmin(), id)
 	if t != nil && t.first && errors.Is(err, core.ErrNotFound) {
 		c, err = t.conv, nil
 	}
@@ -664,19 +694,19 @@ func (s *ProjectService) BoraConversation(ctx context.Context, actor core.User, 
 }
 
 // AddBoraRan records a line the app wrote about what the user ran from an answer.
-func (s *ProjectService) AddBoraRan(ctx context.Context, actor core.User, id uuid.UUID, index int, line string) error {
+func (s *BoraService) AddBoraRan(ctx context.Context, actor core.User, id uuid.UUID, index int, line string) error {
 	line = strings.TrimSpace(line)
 	if n := utf8.RuneCountInString(line); n == 0 || n > 200 {
 		return errors.Join(core.ErrInvalidInput, errors.New("line must be 1 to 200 characters"))
 	}
-	if _, err := s.Conversations.Get(ctx, actor.ID, actor.IsAdmin(), id); err != nil {
+	if _, err := s.conversations.Get(ctx, actor.ID, actor.IsAdmin(), id); err != nil {
 		return wrap("get conversation", err)
 	}
-	return wrap("add ran", s.Conversations.AddRan(ctx, id, index, line))
+	return wrap("add ran", s.conversations.AddRan(ctx, id, index, line))
 }
 
 // DeleteBora deletes one conversation, or with a nil id every one of the actor's, and stops their running turns.
-func (s *ProjectService) DeleteBora(ctx context.Context, actor core.User, id *uuid.UUID) error {
+func (s *BoraService) DeleteBora(ctx context.Context, actor core.User, id *uuid.UUID) error {
 	stoppedFirst := false
 	s.turnsMu.Lock()
 	for cid, t := range s.turns {
@@ -688,7 +718,7 @@ func (s *ProjectService) DeleteBora(ctx context.Context, actor core.User, id *uu
 		}
 	}
 	s.turnsMu.Unlock()
-	images, err := s.Conversations.Delete(ctx, actor.ID, actor.IsAdmin(), id)
+	images, err := s.conversations.Delete(ctx, actor.ID, actor.IsAdmin(), id)
 	if stoppedFirst && errors.Is(err, core.ErrNotFound) {
 		err = nil
 	}
@@ -703,7 +733,7 @@ func (s *ProjectService) DeleteBora(ctx context.Context, actor core.User, id *uu
 
 var boraImageTypes = []string{"image/jpeg", "image/png", "image/webp", "image/gif"}
 
-func (s *ProjectService) UploadBoraImage(ctx context.Context, actor core.User, mime string, body []byte) (uuid.UUID, error) {
+func (s *BoraService) UploadBoraImage(ctx context.Context, actor core.User, mime string, body []byte) (uuid.UUID, error) {
 	if !s.BoraImagesEnabled() {
 		return uuid.Nil, core.ErrConflict
 	}
@@ -717,7 +747,7 @@ func (s *ProjectService) UploadBoraImage(ctx context.Context, actor core.User, m
 	return id, nil
 }
 
-func (s *ProjectService) BoraImage(ctx context.Context, actor core.User, id uuid.UUID) ([]byte, string, error) {
+func (s *BoraService) BoraImage(ctx context.Context, actor core.User, id uuid.UUID) ([]byte, string, error) {
 	if s.Images == nil {
 		return nil, "", core.ErrNotFound
 	}
@@ -728,7 +758,7 @@ func (s *ProjectService) BoraImage(ctx context.Context, actor core.User, id uuid
 // imageKey puts the owner in the key, so one user's id never reaches another's image.
 func imageKey(user, id uuid.UUID) string { return "bora/" + user.String() + "/" + id.String() }
 
-func (s *ProjectService) loadImages(ctx context.Context, user uuid.UUID, ids []uuid.UUID) ([]core.Image, error) {
+func (s *BoraService) loadImages(ctx context.Context, user uuid.UUID, ids []uuid.UUID) ([]core.Image, error) {
 	if s.Images == nil {
 		return nil, nil
 	}
@@ -744,7 +774,7 @@ func (s *ProjectService) loadImages(ctx context.Context, user uuid.UUID, ids []u
 }
 
 type bora struct {
-	s       *ProjectService
+	s       *BoraService
 	actor   core.User
 	members []core.ProjectAccess
 	// unserved are projects the user is a member of that Bora does not answer about.
@@ -761,8 +791,8 @@ type bora struct {
 }
 
 // newBora reads the fleet once per turn. Grantees stay out: task logs do not check grants.
-func (s *ProjectService) newBora(ctx context.Context, actor core.User, about core.BoraAbout, followUp bool) (*bora, error) {
-	accesses, tasks, err := s.Fleet(ctx, actor)
+func (s *BoraService) newBora(ctx context.Context, actor core.User, about core.BoraAbout, followUp bool) (*bora, error) {
+	accesses, tasks, err := s.projects.Fleet(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -850,7 +880,7 @@ func (b *bora) about(ctx context.Context, a core.BoraAbout, all []core.ProjectAc
 }
 
 func (b *bora) alert(ctx context.Context, a core.BoraAbout) error {
-	n, err := b.s.notifications.Get(ctx, b.actor.ID, b.actor.IsAdmin(), a.ID)
+	n, err := b.s.projects.notifications.Get(ctx, b.actor.ID, b.actor.IsAdmin(), a.ID)
 	if err != nil {
 		return err
 	}

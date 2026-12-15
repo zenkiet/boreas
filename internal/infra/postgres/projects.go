@@ -55,14 +55,30 @@ func (s *ProjectStore) Count(ctx context.Context) (int, error) {
 }
 
 func (s *ProjectStore) Create(ctx context.Context, project core.Project) (core.Project, error) {
-	return one(ctx, s.pool, scanProject, "create project", `
-		INSERT INTO projects (slug, name, registry_credential_id,
-			default_image, default_port, default_env, default_form_factor, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING `+projectColumns,
-		project.Slug, project.Name, project.RegistryCredentialID,
-		project.DefaultImage, project.DefaultPort, nonNilMap(project.DefaultEnv),
-		cmp.Or(project.DefaultFormFactor, core.FormFactorWeb), project.CreatedBy)
+	var created core.Project
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			INSERT INTO projects (slug, name, registry_credential_id,
+				default_image, default_port, default_env, default_form_factor, created_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			RETURNING `+projectColumns,
+			project.Slug, project.Name, project.RegistryCredentialID,
+			project.DefaultImage, project.DefaultPort, nonNilMap(project.DefaultEnv),
+			cmp.Or(project.DefaultFormFactor, core.FormFactorWeb), project.CreatedBy)
+		if err != nil {
+			return err
+		}
+		created, err = pgx.CollectExactlyOneRow(rows, scanProject)
+		if err != nil || project.CreatedBy == nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO project_members (project_id, user_id, role)
+			VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+			created.ID, *project.CreatedBy, core.ProjectRoleOwner)
+		return err
+	})
+	return created, mapError("create project", err)
 }
 
 func (s *ProjectStore) Update(ctx context.Context, project core.Project) (core.Project, error) {

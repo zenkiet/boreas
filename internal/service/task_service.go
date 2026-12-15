@@ -703,6 +703,9 @@ const (
 	metricsLinger  = 5 * time.Minute
 )
 
+// Close stops any lingering container metrics streams on shutdown.
+func (s *TaskService) Close() { s.metrics.close() }
+
 // metricsHub shares one Docker stream per container and keeps its last minute, so a viewer
 // gets a full chart at once instead of waiting up to 2s for Docker's first CPU figure.
 type metricsHub struct {
@@ -767,11 +770,28 @@ func (h *metricsHub) pump(containerID string, f *metricsFeed, samples <-chan cor
 	if h.feeds[containerID] == f {
 		delete(h.feeds, containerID)
 	}
+	if f.idle != nil {
+		f.idle.Stop()
+		f.idle = nil
+	}
 	for ch := range f.subs {
 		close(ch)
 	}
 	f.subs = nil
 	f.stop()
+}
+
+func (h *metricsHub) close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, f := range h.feeds {
+		delete(h.feeds, id)
+		if f.idle != nil {
+			f.idle.Stop()
+			f.idle = nil
+		}
+		f.stop()
+	}
 }
 
 func (h *metricsHub) leave(containerID string, f *metricsFeed, ch chan core.TaskMetric) {

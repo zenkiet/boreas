@@ -19,9 +19,9 @@ type startSpecRequest struct {
 }
 
 type specAnswersRequest struct {
-	ID      uuid.UUID         `json:"-" path:"id"`
-	Round   int               `json:"round"`
-	Answers []core.SpecAnswer `json:"answers"`
+	idPath
+	Round   int               `json:"round,omitempty"`
+	Answers []core.SpecAnswer `json:"answers,omitempty"`
 	Note    string            `json:"note,omitempty" maxLength:"2000"`
 }
 
@@ -81,32 +81,32 @@ func specItemFromCore(s core.BoraSpec) specItemDTO {
 func (h *Handler) startSpec(w http.ResponseWriter, r *http.Request) {
 	var req startSpecRequest
 	if decode(w, r, &req) {
-		h.replySpec(w, http.StatusAccepted)(h.projects.StartSpec(r.Context(), userFrom(r.Context()), req.Key, req.Projects, req.Ticket))
+		h.replySpec(w, http.StatusAccepted)(h.bora.StartSpec(r.Context(), userFrom(r.Context()), req.Key, req.Projects, req.Ticket))
 	}
 }
 
 func (h *Handler) answerSpec(w http.ResponseWriter, r *http.Request) {
 	var req specAnswersRequest
 	if id, ok := pathID(w, r); ok && decode(w, r, &req) {
-		h.replySpec(w, http.StatusAccepted)(h.projects.AnswerSpec(r.Context(), userFrom(r.Context()), id, req.Round, req.Answers, req.Note))
+		h.replySpec(w, http.StatusAccepted)(h.bora.AnswerSpec(r.Context(), userFrom(r.Context()), id, req.Round, req.Answers, req.Note))
 	}
 }
 
 func (h *Handler) writeSpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.replySpec(w, http.StatusAccepted)(h.projects.WriteSpec(r.Context(), userFrom(r.Context()), id))
+		h.replySpec(w, http.StatusAccepted)(h.bora.WriteSpec(r.Context(), userFrom(r.Context()), id))
 	}
 }
 
 func (h *Handler) retrySpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.replySpec(w, http.StatusAccepted)(h.projects.RetrySpec(r.Context(), userFrom(r.Context()), id))
+		h.replySpec(w, http.StatusAccepted)(h.bora.RetrySpec(r.Context(), userFrom(r.Context()), id))
 	}
 }
 
 func (h *Handler) getSpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.replySpec(w, http.StatusOK)(h.projects.BoraSpec(r.Context(), userFrom(r.Context()), id))
+		h.replySpec(w, http.StatusOK)(h.bora.BoraSpec(r.Context(), userFrom(r.Context()), id))
 	}
 }
 
@@ -118,13 +118,13 @@ func (h *Handler) replySpec(w http.ResponseWriter, status int) func(core.BoraSpe
 
 func (h *Handler) listSpecs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	specs, err := h.projects.BoraSpecs(r.Context(), userFrom(r.Context()), q.Get("project"), q.Get("key"))
+	specs, err := h.bora.BoraSpecs(r.Context(), userFrom(r.Context()), q.Get("project"), q.Get("key"))
 	h.reply(w, http.StatusOK, specsResponse{Specs: convert(specs, specItemFromCore)}, err)
 }
 
 func (h *Handler) followSpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		if events, err := h.projects.FollowSpec(r.Context(), userFrom(r.Context()), id); events != nil {
+		if events, err := h.bora.FollowSpec(r.Context(), userFrom(r.Context()), id); events != nil {
 			sse(w, r, events, h.specEvent)
 		} else {
 			h.noContent(w, err)
@@ -134,19 +134,19 @@ func (h *Handler) followSpec(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) stopSpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.noContent(w, h.projects.StopSpec(r.Context(), userFrom(r.Context()), id))
+		h.noContent(w, h.bora.StopSpec(r.Context(), userFrom(r.Context()), id))
 	}
 }
 
 func (h *Handler) deleteSpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.noContent(w, h.projects.DeleteSpec(r.Context(), userFrom(r.Context()), id))
+		h.noContent(w, h.bora.DeleteSpec(r.Context(), userFrom(r.Context()), id))
 	}
 }
 
 func (h *Handler) exportSpec(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		text, err := h.projects.ExportSpec(r.Context(), userFrom(r.Context()), id, r.URL.Query().Get("project"), origin(r))
+		text, err := h.bora.ExportSpec(r.Context(), userFrom(r.Context()), id, r.URL.Query().Get("project"), origin(r))
 		if err != nil {
 			writeServiceError(w, h.logger, err)
 			return

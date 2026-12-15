@@ -20,6 +20,7 @@ type Handler struct {
 	tasks         TaskService
 	auth          AuthService
 	projects      ProjectService
+	bora          BoraService
 	push          PushStore
 	events        *Hub
 	publicStreams chan struct{}
@@ -274,8 +275,8 @@ func (h *Handler) listProjects(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, h.logger, err)
 		return
 	}
-	bora, images := h.projects.BoraEnabled(), h.projects.BoraImagesEnabled()
-	served := h.projects.BoraServes(r.Context(), accesses)
+	bora, images := h.bora.BoraEnabled(), h.bora.BoraImagesEnabled()
+	served := h.bora.BoraServes(r.Context(), accesses)
 	result := make([]fleetProjectDTO, len(accesses))
 	for i, acc := range accesses {
 		tasks := make([]fleetTaskDTO, len(fleet[acc.Project.ID]))
@@ -291,7 +292,7 @@ func (h *Handler) listProjects(w http.ResponseWriter, r *http.Request) {
 		}
 		result[i] = fleetProjectDTO{projectDTO: projectFromCore(acc.Project, acc.Role), Tasks: tasks, Bora: bora && served[i], BoraImages: images && served[i]}
 	}
-	writeJSON(w, http.StatusOK, projectsResponse{Projects: result, Total: len(result), CodeSearch: h.projects.CodeSearchEnabled()})
+	writeJSON(w, http.StatusOK, projectsResponse{Projects: result, Total: len(result), CodeSearch: h.bora.CodeSearchEnabled()})
 }
 
 func (h *Handler) publicProjects(w http.ResponseWriter, r *http.Request) {
@@ -478,7 +479,7 @@ func (h *Handler) listFolders(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) startConversation(w http.ResponseWriter, r *http.Request) {
 	var req startConversationRequest
 	if decode(w, r, &req) {
-		events, err := h.projects.StartBora(r.Context(), userFrom(r.Context()), req.About, req.Question, req.Screen, req.Images...)
+		events, err := h.bora.StartBora(r.Context(), userFrom(r.Context()), req.About, req.Question, req.Screen, req.Images...)
 		h.streamTurn(w, r, events, err)
 	}
 }
@@ -486,7 +487,7 @@ func (h *Handler) startConversation(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) askConversation(w http.ResponseWriter, r *http.Request) {
 	var req askConversationRequest
 	if id, ok := pathID(w, r); ok && decode(w, r, &req) {
-		events, err := h.projects.AskBora(r.Context(), userFrom(r.Context()), id, req.Question, req.Screen, req.Images...)
+		events, err := h.bora.AskBora(r.Context(), userFrom(r.Context()), id, req.Question, req.Screen, req.Images...)
 		h.streamTurn(w, r, events, err)
 	}
 }
@@ -502,14 +503,14 @@ func (h *Handler) streamTurn(w http.ResponseWriter, r *http.Request, events <-ch
 
 func (h *Handler) uploadBoraImage(w http.ResponseWriter, r *http.Request) {
 	if body, mime, ok := h.readImage(w, r); ok {
-		id, err := h.projects.UploadBoraImage(r.Context(), userFrom(r.Context()), mime, body)
+		id, err := h.bora.UploadBoraImage(r.Context(), userFrom(r.Context()), mime, body)
 		h.reply(w, http.StatusCreated, boraImageResponse{ID: id}, err)
 	}
 }
 
 func (h *Handler) getBoraImage(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		body, mime, err := h.projects.BoraImage(r.Context(), userFrom(r.Context()), id)
+		body, mime, err := h.bora.BoraImage(r.Context(), userFrom(r.Context()), id)
 		h.writeImage(w, body, mime, err)
 	}
 }
@@ -545,7 +546,7 @@ func (h *Handler) followConversation(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if events := h.projects.FollowBora(r.Context(), userFrom(r.Context()), id); events != nil {
+	if events := h.bora.FollowBora(r.Context(), userFrom(r.Context()), id); events != nil {
 		sse(w, r, events, h.boraEvent)
 		return
 	}
@@ -554,7 +555,7 @@ func (h *Handler) followConversation(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) stopConversation(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.projects.StopBora(userFrom(r.Context()), id)
+		h.bora.StopBora(userFrom(r.Context()), id)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -576,13 +577,13 @@ func (h *Handler) searchConversations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) conversations(w http.ResponseWriter, r *http.Request, query, before string, limit int) {
-	list, next, err := h.projects.BoraConversations(r.Context(), userFrom(r.Context()), query, before, limit)
+	list, next, err := h.bora.BoraConversations(r.Context(), userFrom(r.Context()), query, before, limit)
 	h.reply(w, http.StatusOK, conversationsResponse{Conversations: convert(list, conversationItemFromCore), Next: next}, err)
 }
 
 func (h *Handler) getConversation(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		c, err := h.projects.BoraConversation(r.Context(), userFrom(r.Context()), id)
+		c, err := h.bora.BoraConversation(r.Context(), userFrom(r.Context()), id)
 		messages := c.Messages
 		if messages == nil {
 			messages = []core.BoraMessage{}
@@ -605,18 +606,18 @@ func (h *Handler) addRan(w http.ResponseWriter, r *http.Request) {
 	}
 	var req ranRequest
 	if decode(w, r, &req) {
-		h.noContent(w, h.projects.AddBoraRan(r.Context(), userFrom(r.Context()), id, index, req.Line))
+		h.noContent(w, h.bora.AddBoraRan(r.Context(), userFrom(r.Context()), id, index, req.Line))
 	}
 }
 
 func (h *Handler) deleteConversation(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
-		h.noContent(w, h.projects.DeleteBora(r.Context(), userFrom(r.Context()), &id))
+		h.noContent(w, h.bora.DeleteBora(r.Context(), userFrom(r.Context()), &id))
 	}
 }
 
 func (h *Handler) deleteConversations(w http.ResponseWriter, r *http.Request) {
-	h.noContent(w, h.projects.DeleteBora(r.Context(), userFrom(r.Context()), nil))
+	h.noContent(w, h.bora.DeleteBora(r.Context(), userFrom(r.Context()), nil))
 }
 
 func (h *Handler) boraEvent(e service.BoraEvent) (name string, data any) {

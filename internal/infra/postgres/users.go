@@ -29,6 +29,11 @@ func (s *UserStore) GetByUsername(ctx context.Context, username string) (core.Us
 		`SELECT `+userColumns+` FROM users WHERE lower(username) = lower($1)`, username)
 }
 
+func (s *UserStore) GetByLogin(ctx context.Context, login string) (core.User, error) {
+	return one(ctx, s.pool, scanUser, "get user by login",
+		`SELECT `+userColumns+` FROM users WHERE lower(username) = lower($1) OR lower(email) = lower($1) LIMIT 1`, login)
+}
+
 func (s *UserStore) Count(ctx context.Context) (int, error) {
 	return one(ctx, s.pool, pgx.RowTo[int], "count users", `SELECT count(*) FROM users`)
 }

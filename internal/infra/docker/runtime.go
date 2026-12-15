@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -31,6 +32,9 @@ type Runtime struct {
 	client        *client.Client
 	network       string
 	restartPolicy string
+	hostMu        sync.Mutex
+	hostMem       int64
+	hostCPUs      int
 }
 
 func New(networkName, restartPolicy string) (*Runtime, error) {
@@ -295,11 +299,17 @@ func (r *Runtime) Logs(ctx context.Context, id string, options core.LogOptions) 
 }
 
 func (r *Runtime) Host(ctx context.Context) (int64, int, error) {
+	r.hostMu.Lock()
+	defer r.hostMu.Unlock()
+	if r.hostCPUs > 0 {
+		return r.hostMem, r.hostCPUs, nil
+	}
 	res, err := r.client.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		return 0, 0, fmt.Errorf("docker info: %w", err)
 	}
-	return res.Info.MemTotal, res.Info.NCPU, nil
+	r.hostMem, r.hostCPUs = res.Info.MemTotal, res.Info.NCPU
+	return r.hostMem, r.hostCPUs, nil
 }
 
 func (r *Runtime) Exits(ctx context.Context, exited func(core.ContainerExit)) {

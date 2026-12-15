@@ -16,6 +16,17 @@ import (
 	"github.com/zenkiet/boreas/internal/core"
 )
 
+type boraHarness struct {
+	*ProjectService
+	*BoraService
+}
+
+func newBora(t *testing.T) (boraHarness, *fakeTaskStore) {
+	t.Helper()
+	projects, tasks := newProjects(t)
+	return boraHarness{projects, NewBoraService(projects, newFakeBoraStore(), newFakeSpecStore(), BoraConfig{})}, tasks
+}
+
 func collect(events <-chan BoraEvent) []BoraEvent {
 	var out []BoraEvent
 	for e := range events {
@@ -34,9 +45,9 @@ func eventNames(events []BoraEvent) string {
 
 // An image reaches the model with its question and again on a follow-up, never another user's, and goes with its conversation.
 func TestBoraImages(t *testing.T) {
-	svc, _ := newProjects(t)
+	svc, _ := newBora(t)
 	store, objects := newFakeBoraStore(), newFakeObjects()
-	svc.Conversations = store
+	svc.conversations = store
 	ctx, owner, fleet := context.Background(), member(), core.BoraAbout{Kind: "fleet"}
 	if _, err := svc.Create(ctx, owner, CreateProjectInput{Slug: "shop"}); err != nil {
 		t.Fatal(err)
@@ -97,9 +108,9 @@ func TestBoraImages(t *testing.T) {
 }
 
 func TestBoraTurns(t *testing.T) {
-	svc, tasks := newProjects(t)
+	svc, tasks := newBora(t)
 	store := newFakeBoraStore()
-	svc.Conversations = store
+	svc.conversations = store
 	ctx, owner := context.Background(), member()
 	shop, err := svc.Create(ctx, owner, CreateProjectInput{Slug: "shop"})
 	if err != nil {
@@ -222,9 +233,9 @@ func TestBoraTurns(t *testing.T) {
 }
 
 func TestBoraHistory(t *testing.T) {
-	svc, _ := newProjects(t)
+	svc, _ := newBora(t)
 	store := newFakeBoraStore()
-	svc.Conversations = store
+	svc.conversations = store
 	ctx, owner := context.Background(), member()
 	if _, err := svc.Create(ctx, owner, CreateProjectInput{Slug: "shop"}); err != nil {
 		t.Fatal(err)
@@ -266,8 +277,8 @@ func TestBoraHistory(t *testing.T) {
 }
 
 func TestBoraGateCountsDetachedTurns(t *testing.T) {
-	svc, _ := newProjects(t)
-	svc.Conversations = newFakeBoraStore()
+	svc, _ := newBora(t)
+	svc.conversations = newFakeBoraStore()
 	ctx, owner, other := context.Background(), member(), member()
 	for _, user := range []core.User{owner, other} {
 		if _, err := svc.Create(ctx, user, CreateProjectInput{Slug: "p" + user.ID.String()[:8]}); err != nil {
@@ -329,7 +340,7 @@ func TestBoraCutsLogsAtLines(t *testing.T) {
 }
 
 func TestBoraCode(t *testing.T) {
-	svc, tasks := newProjects(t)
+	svc, tasks := newBora(t)
 	svc.Code = fakeCode{contexts: map[string]string{"shop": "github.com/acme/web", "crm": "github.com/acme/crm"}}
 	ctx, owner := context.Background(), member()
 	var shop core.Project
@@ -430,7 +441,7 @@ func TestBoraCode(t *testing.T) {
 }
 
 func TestBoraProposeChecks(t *testing.T) {
-	svc, tasks := newProjects(t)
+	svc, tasks := newBora(t)
 	users := newFakeUserStore()
 	svc.Users = users
 	ctx := context.Background()
@@ -563,9 +574,9 @@ func TestBoraProposeChecks(t *testing.T) {
 }
 
 func TestBoraScope(t *testing.T) {
-	svc, tasks := newProjects(t)
+	svc, tasks := newBora(t)
 	store := newFakeBoraStore()
-	svc.Conversations = store
+	svc.conversations = store
 	ctx, owner, grantee := context.Background(), member(), member()
 	shop, err := svc.Create(ctx, owner, CreateProjectInput{Slug: "shop", DefaultImage: "nginx", DefaultEnv: map[string]string{"API_TOKEN": "s3cret"}})
 	if err != nil {

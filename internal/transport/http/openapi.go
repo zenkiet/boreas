@@ -54,7 +54,25 @@ func OpenAPISpec() (*openapi3.Spec, error) {
 			s.Schema.Nullable = nil
 		}
 	}
+	for _, item := range spec.Paths.MapOfPathItemValues {
+		for _, op := range item.MapOfOperationValues {
+			if op.RequestBody != nil && op.RequestBody.RequestBody != nil {
+				markBinaryImages(op.RequestBody.RequestBody.Content)
+			}
+			for _, resp := range op.Responses.MapOfResponseOrRefValues {
+				if resp.Response != nil {
+					markBinaryImages(resp.Response.Content)
+				}
+			}
+		}
+	}
 	return spec, nil
+}
+
+func markBinaryImages(content map[string]openapi3.MediaType) {
+	if mt, ok := content["image/*"]; ok && mt.Schema != nil && mt.Schema.Schema != nil {
+		mt.Schema.Schema.WithFormat("binary")
+	}
 }
 
 func requiredFromOmitEmpty(params jsonschema.InterceptPropParams) error {
@@ -99,6 +117,9 @@ func addOperation(reflector *openapi3.Reflector, r route) error {
 	}
 
 	oc.AddRespStructure(r.resp, openapi.WithHTTPStatus(r.status), openapi.WithContentType(r.contentType))
+	if r.empty {
+		oc.AddRespStructure(nil, openapi.WithHTTPStatus(http.StatusNoContent))
+	}
 
 	for _, status := range r.errorStatuses() {
 		oc.AddRespStructure(new(errorResponse), openapi.WithHTTPStatus(status))

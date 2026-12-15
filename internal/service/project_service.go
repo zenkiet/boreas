@@ -8,7 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/zenkiet/boreas/internal/core"
@@ -24,19 +24,6 @@ type ProjectService struct {
 	// Optional wiring: Notify reports task assignments and spec steps; Users finds people by name.
 	Notify func(context.Context, core.Notification)
 	Users  core.UserStore
-	// Bora answers with Assist and keeps Conversations and their Images; Code, Logs and Metrics feed its tools.
-	Assist        func(ctx context.Context, userID uuid.UUID, ask core.Ask) (string, []string, error)
-	Conversations core.BoraStore
-	Images        core.ObjectStore
-	Code          core.CodeIndex
-	Logs          func(ctx context.Context, project, task string, opts core.LogOptions) (string, error)
-	Metrics       func(ctx context.Context, task string, accs ...core.ProjectAccess) (<-chan core.TaskMetric, error)
-	Plan          func(ctx context.Context, userID uuid.UUID, ask core.Ask) (string, []string, error)
-	Specs         core.SpecStore
-	Changed       func()
-
-	turnsMu sync.Mutex
-	turns   map[uuid.UUID]*boraTurn // running Bora turns by conversation
 }
 
 func NewProjectService(
@@ -47,7 +34,6 @@ func NewProjectService(
 	return &ProjectService{
 		projects: projects, credentials: credentials,
 		notifications: notifications, grants: grants, tasks: tasks, folder: folder,
-		turns: map[uuid.UUID]*boraTurn{},
 	}
 }
 
@@ -199,6 +185,9 @@ func (s *ProjectService) Create(ctx context.Context, actor core.User, in CreateP
 	if err := s.projects.AddMember(ctx, core.ProjectMember{
 		ProjectID: project.ID, UserID: actor.ID, Role: core.ProjectRoleOwner,
 	}); err != nil {
+		cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_ = s.projects.Delete(cleanCtx, project.ID)
+		cancel()
 		return core.Project{}, fmt.Errorf("add project owner: %w", err)
 	}
 	return project, nil
@@ -295,14 +284,12 @@ func (s *ProjectService) AddMember(ctx context.Context, slug string, userID uuid
 func (s *ProjectService) FindPerson(ctx context.Context, login string) (uuid.UUID, error) {
 	login = strings.TrimSpace(login)
 	if s.Users != nil && login != "" {
-		users, err := s.Users.List(ctx)
-		if err != nil {
-			return uuid.Nil, fmt.Errorf("list users: %w", err)
+		user, err := s.Users.GetByLogin(ctx, login)
+		if err == nil && !user.Disabled() {
+			return user.ID, nil
 		}
-		for _, u := range users {
-			if !u.Disabled() && (strings.EqualFold(u.Username, login) || strings.EqualFold(u.Email, login)) {
-				return u.ID, nil
-			}
+		if err != nil && !errors.Is(err, core.ErrNotFound) {
+			return uuid.Nil, fmt.Errorf("lookup user: %w", err)
 		}
 	}
 	return uuid.Nil, errors.Join(core.ErrInvalidInput, errors.New("no active account has that username or email"))
@@ -325,8 +312,16 @@ func (s *ProjectService) keepOwner(ctx context.Context, project core.Project, us
 	if err != nil {
 		return fmt.Errorf("list members: %w", err)
 	}
-	owners := slices.DeleteFunc(members, func(m core.ProjectMember) bool { return m.Role != core.ProjectRoleOwner })
-	if len(owners) == 1 && owners[0].UserID == userID {
+	owners, isOwner := 0, false
+	for _, m := range members {
+		if m.Role == core.ProjectRoleOwner {
+			owners++
+			if m.UserID == userID {
+				isOwner = true
+			}
+		}
+	}
+	if owners == 1 && isOwner {
 		return fmt.Errorf("project %q would lose its last owner: %w", project.Slug, core.ErrConflict)
 	}
 	return nil
