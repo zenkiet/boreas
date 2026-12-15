@@ -18,9 +18,9 @@ import (
 )
 
 func TestBoraSpec(t *testing.T) {
-	svc, _ := newProjects(t)
+	svc, _ := newBora(t)
 	repos := map[string]string{"shop": "github.com/acme/web", "crm": "github.com/acme/crm"}
-	svc.Code, svc.Specs, svc.Conversations = fakeCode{contexts: repos}, newFakeSpecStore(), newFakeBoraStore()
+	svc.Code, svc.specs, svc.conversations = fakeCode{contexts: repos}, newFakeSpecStore(), newFakeBoraStore()
 	var changes atomic.Int32
 	svc.Changed = func() { changes.Add(1) }
 	ctx, owner := context.Background(), member()
@@ -352,8 +352,8 @@ func TestSpecQuestionsEval(t *testing.T) {
 		t.Skip("set BOREAS_TEST_AI_BASE_URL and BOREAS_TEST_AI_MODEL to run against a real model")
 	}
 	a := llm.New(url, os.Getenv("BOREAS_TEST_AI_API_KEY"), model, option.WithRequestTimeout(5*time.Minute))
-	svc, _ := newProjects(t)
-	svc.Specs = newFakeSpecStore()
+	svc, _ := newBora(t)
+	svc.specs = newFakeSpecStore()
 	svc.Plan = func(ctx context.Context, _ uuid.UUID, ask core.Ask) (string, []string, error) {
 		reply, err := a.Answer(ctx, ask)
 		return reply.Content, reply.Choices, err
@@ -408,9 +408,9 @@ func TestSpecQuestionsEval(t *testing.T) {
 }
 
 func TestSpecStopAndNews(t *testing.T) {
-	svc, tasks := newProjects(t)
+	svc, tasks := newBora(t)
 	users := newFakeUserStore()
-	svc.Users, svc.Specs, svc.Conversations = users, newFakeSpecStore(), newFakeBoraStore()
+	svc.Users, svc.specs, svc.conversations = users, newFakeSpecStore(), newFakeBoraStore()
 	svc.Code = fakeCode{contexts: map[string]string{"shop": "github.com/acme/web"}}
 	ended := make(chan struct{}, 1)
 	svc.Changed = func() { ended <- struct{}{} }

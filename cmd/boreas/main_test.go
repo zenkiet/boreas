@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +27,7 @@ func TestNotifierKeepsTeamChatOffAStalledPush(t *testing.T) {
 	pushed := make(chan time.Duration, 1)
 	defer close(release)
 	notify := notifier(
+		new(sync.WaitGroup),
 		func(context.Context, core.Notification) (core.Notification, error) {
 			close(recorded)
 			return core.Notification{}, nil

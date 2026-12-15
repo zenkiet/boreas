@@ -69,6 +69,17 @@ type ProjectService interface {
 	MarkNotificationsSeen(ctx context.Context, actor core.User, ids []uuid.UUID) error
 	MarkNotificationUnseen(ctx context.Context, acc core.ProjectAccess, id uuid.UUID) error
 	Access(ctx context.Context, actor core.User, slug, taskName string) (core.ProjectAccess, error)
+	ListGrants(ctx context.Context, slug, taskName string) ([]core.TaskGrant, error)
+	Grant(ctx context.Context, slug, taskName string, userID uuid.UUID, role core.ProjectRole) error
+	Revoke(ctx context.Context, slug, taskName string, userID uuid.UUID) error
+	SetAssignees(ctx context.Context, acc core.ProjectAccess, taskName string, userIDs []uuid.UUID) error
+	ListCredentials(context.Context) ([]core.RegistryCredential, error)
+	CreateCredential(ctx context.Context, actor core.User, in service.CreateCredentialInput) (core.RegistryCredential, error)
+	UpdateCredential(ctx context.Context, id uuid.UUID, in service.UpdateCredentialInput) (core.RegistryCredential, error)
+	DeleteCredential(ctx context.Context, id uuid.UUID) error
+}
+
+type BoraService interface {
 	BoraEnabled() bool
 	BoraServes(ctx context.Context, accesses []core.ProjectAccess) []bool
 	BoraImagesEnabled() bool
@@ -93,14 +104,6 @@ type ProjectService interface {
 	StopSpec(ctx context.Context, actor core.User, id uuid.UUID) error
 	DeleteSpec(ctx context.Context, actor core.User, id uuid.UUID) error
 	ExportSpec(ctx context.Context, actor core.User, id uuid.UUID, project, origin string) (string, error)
-	ListGrants(ctx context.Context, slug, taskName string) ([]core.TaskGrant, error)
-	Grant(ctx context.Context, slug, taskName string, userID uuid.UUID, role core.ProjectRole) error
-	Revoke(ctx context.Context, slug, taskName string, userID uuid.UUID) error
-	SetAssignees(ctx context.Context, acc core.ProjectAccess, taskName string, userIDs []uuid.UUID) error
-	ListCredentials(context.Context) ([]core.RegistryCredential, error)
-	CreateCredential(ctx context.Context, actor core.User, in service.CreateCredentialInput) (core.RegistryCredential, error)
-	UpdateCredential(ctx context.Context, id uuid.UUID, in service.UpdateCredentialInput) (core.RegistryCredential, error)
-	DeleteCredential(ctx context.Context, id uuid.UUID) error
 }
 
 type PushStore interface {
@@ -115,9 +118,9 @@ const (
 )
 
 // APIHandler serves the API and applies each route's declared access policy.
-func APIHandler(tasks TaskService, auth AuthService, projects ProjectService, push PushStore, events *Hub, version string, logger *slog.Logger) http.Handler {
+func APIHandler(tasks TaskService, auth AuthService, projects ProjectService, bora BoraService, push PushStore, events *Hub, version string, logger *slog.Logger) http.Handler {
 	h := &Handler{
-		tasks: tasks, auth: auth, projects: projects, push: push, events: events,
+		tasks: tasks, auth: auth, projects: projects, bora: bora, push: push, events: events,
 		publicStreams: make(chan struct{}, maxPublicStreams), version: version, logger: logger,
 	}
 

@@ -109,6 +109,9 @@ func (a *Assistant) rounds(ctx context.Context, ask core.Ask, params openai.Chat
 			return reply, err
 		}
 		if question, choices := askedBack(message.ToolCalls); choices != nil && ask.Clarify {
+			if message.Content != "" && ask.Reset != nil {
+				ask.Reset()
+			}
 			reply.Content, reply.Choices = question, choices
 			return reply, nil
 		}
@@ -192,7 +195,7 @@ func askedBack(calls []openai.ChatCompletionMessageToolCallUnion) (question stri
 			choices = append(choices, choice)
 		}
 	}
-	if question = strings.TrimSpace(in.Question); question == "" || len(choices) < 2 {
+	if question = strings.TrimSpace(core.Redact(in.Question)); question == "" || len(choices) < 2 {
 		return "", nil
 	}
 	return question, choices[:min(len(choices), maxChoices)]

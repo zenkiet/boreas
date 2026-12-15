@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -40,6 +41,7 @@ func (s *Sender) Send(ctx context.Context, n core.Notification) error {
 		return fmt.Errorf("post notification: %w", err)
 	}
 	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 	if resp.StatusCode >= http.StatusMultipleChoices {
 		return fmt.Errorf("post notification: %s", resp.Status)
 	}

@@ -387,6 +387,15 @@ func (f *fakeUserStore) GetByUsername(_ context.Context, username string) (core.
 	return core.User{}, core.ErrNotFound
 }
 
+func (f *fakeUserStore) GetByLogin(_ context.Context, login string) (core.User, error) {
+	for _, user := range f.users {
+		if strings.EqualFold(user.Username, login) || strings.EqualFold(user.Email, login) {
+			return user, nil
+		}
+	}
+	return core.User{}, core.ErrNotFound
+}
+
 func (f *fakeUserStore) Count(context.Context) (int, error) { return len(f.users), nil }
 
 func (f *fakeUserStore) Create(_ context.Context, user core.User) (core.User, error) {
