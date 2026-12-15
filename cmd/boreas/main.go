@@ -6,14 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/google/uuid"
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/openai/openai-go/v3/option"
 	"github.com/zenkiet/boreas/internal/config"
 	"github.com/zenkiet/boreas/internal/core"
@@ -104,23 +105,12 @@ func run(logger *slog.Logger) error {
 	if err := runtime.EnsureNetwork(startupCtx); err != nil {
 		return err
 	}
-	if err := runtime.EnsureRestartPolicy(startupCtx); err != nil {
-		logger.Warn("restart policy update completed with warnings", "error", err)
-	}
 
 	routes := proxyinfra.New(dialTimeout, responseTimeout)
 	fallback := http.NewServeMux()
 	fallback.Handle("GET /_boreas/support.js", web.Support(web.SupportConfig{BaseURL: cfg.Libredesk.URL, InboxID: cfg.Libredesk.Inbox}))
 	fallback.Handle("/", web.Handler())
 	routes.Fallback = fallback
-	routes.Mobile = func(ctx context.Context, slug, name string) bool {
-		project, err := projectStore.GetBySlug(ctx, slug)
-		if err != nil {
-			return false
-		}
-		task, err := taskStore.GetByName(ctx, project.ID, name)
-		return err == nil && task.FormFactor == core.FormFactorMobile
-	}
 	defer routes.CloseIdleConnections()
 
 	sender := fcm.NewSender(pushRelayURL, cfg.PushKey, push.Tokens, push.DeleteTokens, logger)
@@ -144,7 +134,7 @@ func run(logger *slog.Logger) error {
 	}
 	tasks := service.NewTaskService(
 		runtime, taskStore, projectStore, credentials, routes,
-		dockerinfra.TCPReadyChecker{DialTimeout: time.Second}.Ready,
+		tcpReady(time.Second),
 		service.Config{
 			ReadinessTimeout: readinessTimeout,
 			PollInterval:     readinessPoll,
@@ -219,6 +209,17 @@ func relay(logger *slog.Logger) error {
 	logger.Info("relaying push", "addr", cfg.ListenAddr(), "clients", len(cfg.PushClients))
 	server := &http.Server{Addr: cfg.ListenAddr(), Handler: fcm.Relay(client, cfg.PushClients, logger), ReadHeaderTimeout: 10 * time.Second}
 	return server.ListenAndServe()
+}
+
+func tcpReady(timeout time.Duration) func(context.Context, string) error {
+	dialer := net.Dialer{Timeout: timeout}
+	return func(ctx context.Context, address string) error {
+		conn, err := dialer.DialContext(ctx, "tcp", address)
+		if err != nil {
+			return fmt.Errorf("dial readiness endpoint %s: %w", address, err)
+		}
+		return conn.Close()
+	}
 }
 
 // assistant logs each turn's cost, never its content.

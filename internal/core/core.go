@@ -1061,5 +1061,6 @@ type RouteRegistry interface {
 	Unregister(project, task string)
 	SetRoutes(project, task string, routes []Route)
 	SetLock(project, task, hash string)
+	SetMobile(project, task string, mobile bool)
 	Check(context.Context, Route) RouteCheck
 }

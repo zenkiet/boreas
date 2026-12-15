@@ -614,10 +614,14 @@ type fakeRoutes struct {
 	registered map[string]string
 	routes     map[string][]core.Route
 	locks      map[string]string
+	mobile     map[string]bool
 }
 
 func newFakeRoutes() *fakeRoutes {
-	return &fakeRoutes{registered: map[string]string{}, routes: map[string][]core.Route{}, locks: map[string]string{}}
+	return &fakeRoutes{
+		registered: map[string]string{}, routes: map[string][]core.Route{},
+		locks: map[string]string{}, mobile: map[string]bool{},
+	}
 }
 
 func (f *fakeRoutes) SetRoutes(project, task string, routes []core.Route) {
@@ -626,6 +630,14 @@ func (f *fakeRoutes) SetRoutes(project, task string, routes []core.Route) {
 
 func (f *fakeRoutes) SetLock(project, task, hash string) {
 	f.locks[project+"/"+task] = hash
+}
+
+func (f *fakeRoutes) SetMobile(project, task string, mobile bool) {
+	if mobile {
+		f.mobile[project+"/"+task] = true
+		return
+	}
+	delete(f.mobile, project+"/"+task)
 }
 
 func (f *fakeRoutes) Check(context.Context, core.Route) core.RouteCheck {

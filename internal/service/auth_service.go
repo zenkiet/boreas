@@ -354,7 +354,7 @@ func (s *AuthService) UpdateUser(ctx context.Context, id uuid.UUID, in UpdateUse
 	}
 	if in.Disabled != nil {
 		if *in.Disabled && user.DisabledAt == nil {
-			user.DisabledAt = new(time.Now())
+			user.DisabledAt = new(time.Now().UTC())
 		} else if !*in.Disabled {
 			user.DisabledAt = nil
 		}

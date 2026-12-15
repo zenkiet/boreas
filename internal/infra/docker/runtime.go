@@ -16,16 +16,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/events"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/mount"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/registry"
-	"github.com/docker/docker/client"
-	"github.com/docker/docker/errdefs"
-	"github.com/docker/go-connections/nat"
+	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/events"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/api/types/registry"
+	"github.com/moby/moby/client"
 	"github.com/zenkiet/boreas/internal/core"
 )
 
@@ -37,7 +34,7 @@ type Runtime struct {
 }
 
 func New(networkName, restartPolicy string) (*Runtime, error) {
-	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	cli, err := client.New(client.FromEnv)
 	if err != nil {
 		return nil, fmt.Errorf("create docker client: %w", err)
 	}
@@ -47,37 +44,24 @@ func New(networkName, restartPolicy string) (*Runtime, error) {
 func (r *Runtime) Close() error { return r.client.Close() }
 
 func (r *Runtime) EnsureNetwork(ctx context.Context) error {
-	networks, err := r.client.NetworkList(ctx, network.ListOptions{Filters: filters.NewArgs(filters.Arg("name", r.network))})
+	res, err := r.client.NetworkList(ctx, client.NetworkListOptions{
+		Filters: make(client.Filters).Add("name", r.network),
+	})
 	if err != nil {
 		return fmt.Errorf("list docker networks: %w", err)
 	}
-	for _, n := range networks {
+	for _, n := range res.Items {
 		if n.Name == r.network {
 			return nil
 		}
 	}
-	_, err = r.client.NetworkCreate(ctx, r.network, network.CreateOptions{Driver: "bridge", Labels: map[string]string{"managed-by": "boreas"}})
+	_, err = r.client.NetworkCreate(ctx, r.network, client.NetworkCreateOptions{
+		Driver: "bridge", Labels: map[string]string{"managed-by": "boreas"},
+	})
 	if err != nil && !errdefs.IsConflict(err) {
 		return fmt.Errorf("create docker network %q: %w", r.network, err)
 	}
 	return nil
-}
-
-// EnsureRestartPolicy moves containers made under an older policy onto the current one; Docker fixes it at creation.
-func (r *Runtime) EnsureRestartPolicy(ctx context.Context) error {
-	list, err := r.client.ContainerList(ctx, container.ListOptions{All: true, Filters: filters.NewArgs(
-		filters.Arg("label", "managed-by=boreas"), filters.Arg("network", r.network))})
-	if err != nil {
-		return mapError("list task containers", err)
-	}
-	var joined error
-	for _, c := range list {
-		_, err := r.client.ContainerUpdate(ctx, c.ID, container.UpdateConfig{
-			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyMode(r.restartPolicy)},
-		})
-		joined = errors.Join(joined, mapError("update restart policy "+c.ID, err))
-	}
-	return joined
 }
 
 func (r *Runtime) Pull(ctx context.Context, imageName string, credential *core.RegistryCredential) error {
@@ -94,27 +78,15 @@ func (r *Runtime) pull(ctx context.Context, imageName string, credential *core.R
 	if strings.TrimSpace(imageName) == "" {
 		return errors.Join(core.ErrInvalidInput, errors.New("image is required"))
 	}
-	opts := image.PullOptions{RegistryAuth: registryAuth(credential)}
-	stream, err := r.client.ImagePull(ctx, imageName, opts)
+	stream, err := r.client.ImagePull(ctx, imageName, client.ImagePullOptions{RegistryAuth: registryAuth(credential)})
 	if err != nil {
 		return mapError("pull image "+imageName, err)
 	}
 	defer stream.Close()
-	// The pull finishes only when the stream is consumed, which also exposes delayed daemon errors.
-	decoder := json.NewDecoder(stream)
-	for {
-		var event struct {
-			Error string `json:"error"`
-		}
-		if err := decoder.Decode(&event); err == io.EOF {
-			return nil
-		} else if err != nil {
-			return fmt.Errorf("read pull response for %q: %w", imageName, err)
-		}
-		if event.Error != "" {
-			return fmt.Errorf("pull image %q: %s", imageName, event.Error)
-		}
+	if err := stream.Wait(ctx); err != nil {
+		return fmt.Errorf("pull image %q: %w", imageName, err)
 	}
+	return nil
 }
 
 func (r *Runtime) Create(ctx context.Context, spec core.ContainerSpec) (string, error) {
@@ -123,7 +95,7 @@ func (r *Runtime) Create(ctx context.Context, spec core.ContainerSpec) (string, 
 	}
 	labels := map[string]string{"managed-by": "boreas", "project": spec.Project, "task": spec.Name}
 	maps.Copy(labels, spec.Labels)
-	port := nat.Port(strconv.Itoa(spec.Port) + "/tcp")
+	port, _ := network.PortFrom(uint16(spec.Port), network.TCP)
 	env := []string{
 		"BOREAS_PROJECT=" + spec.Project, "BOREAS_TASK=" + spec.Name,
 		"BOREAS_PORT=" + strconv.Itoa(spec.Port), "BASE_HREF=/" + spec.Project + "/" + spec.Name + "/",
@@ -133,15 +105,19 @@ func (r *Runtime) Create(ctx context.Context, spec core.ContainerSpec) (string, 
 	}
 
 	name := containerName(spec)
-	create := func() (container.CreateResponse, error) {
-		return r.client.ContainerCreate(ctx, &container.Config{
-			Image: spec.Image, ExposedPorts: nat.PortSet{port: struct{}{}}, Labels: labels, Env: env,
-		}, &container.HostConfig{
-			NetworkMode:   container.NetworkMode(r.network),
-			PortBindings:  nat.PortMap{port: []nat.PortBinding{}},
-			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyMode(r.restartPolicy)},
-			Mounts:        mounts(spec),
-		}, &network.NetworkingConfig{}, nil, name)
+	create := func() (client.ContainerCreateResult, error) {
+		return r.client.ContainerCreate(ctx, client.ContainerCreateOptions{
+			Name: name,
+			Config: &container.Config{
+				Image: spec.Image, ExposedPorts: network.PortSet{port: struct{}{}}, Labels: labels, Env: env,
+			},
+			HostConfig: &container.HostConfig{
+				NetworkMode:   container.NetworkMode(r.network),
+				RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyMode(r.restartPolicy)},
+				Mounts:        mounts(spec),
+			},
+			NetworkingConfig: &network.NetworkingConfig{},
+		})
 	}
 
 	openUp(appdataMount, spec.Project, spec.Volumes)
@@ -220,10 +196,11 @@ func containerName(spec core.ContainerSpec) string {
 
 // removeSupersededContainer reclaims only containers whose ownership labels match the task.
 func (r *Runtime) removeSupersededContainer(ctx context.Context, name string, spec core.ContainerSpec) error {
-	info, err := r.client.ContainerInspect(ctx, name)
+	res, err := r.client.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 	if err != nil {
 		return mapError("inspect container "+name, err)
 	}
+	info := res.Container
 	if info.Config == nil || info.Config.Labels["managed-by"] != "boreas" ||
 		info.Config.Labels["project"] != spec.Project || info.Config.Labels["task"] != spec.Name {
 		return errors.Join(core.ErrConflict,
@@ -248,11 +225,12 @@ func (r *Runtime) Recreate(ctx context.Context, oldID string, spec core.Containe
 }
 
 func (r *Runtime) Start(ctx context.Context, id string) error {
-	return mapError("start container "+id, r.client.ContainerStart(ctx, id, container.StartOptions{}))
+	_, err := r.client.ContainerStart(ctx, id, client.ContainerStartOptions{})
+	return mapError("start container "+id, err)
 }
 
 func (r *Runtime) Stop(ctx context.Context, id string) error {
-	err := r.client.ContainerStop(ctx, id, container.StopOptions{Timeout: new(10)})
+	_, err := r.client.ContainerStop(ctx, id, client.ContainerStopOptions{Timeout: new(10)})
 	if errdefs.IsNotModified(err) {
 		return nil
 	}
@@ -260,17 +238,19 @@ func (r *Runtime) Stop(ctx context.Context, id string) error {
 }
 
 func (r *Runtime) Remove(ctx context.Context, id string) error {
-	return mapError("remove container "+id, r.client.ContainerRemove(ctx, id, container.RemoveOptions{Force: true, RemoveVolumes: true}))
+	_, err := r.client.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	return mapError("remove container "+id, err)
 }
 
 func (r *Runtime) Inspect(ctx context.Context, id string) (core.ContainerState, error) {
-	info, err := r.client.ContainerInspect(ctx, id)
+	res, err := r.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if errdefs.IsNotFound(err) {
 		return core.ContainerState{Exists: false}, nil
 	}
 	if err != nil {
 		return core.ContainerState{}, mapError("inspect container "+id, err)
 	}
+	info := res.Container
 	result := core.ContainerState{Exists: true, Status: core.StatusUnknown}
 	if info.State != nil {
 		result.Error = info.State.Error
@@ -284,13 +264,13 @@ func (r *Runtime) Inspect(ctx context.Context, id string) (core.ContainerState, 
 		}
 	}
 	if info.NetworkSettings != nil {
-		if endpoint := info.NetworkSettings.Networks[r.network]; endpoint != nil {
-			result.IP = endpoint.IPAddress
+		if endpoint := info.NetworkSettings.Networks[r.network]; endpoint != nil && endpoint.IPAddress.IsValid() {
+			result.IP = endpoint.IPAddress.String()
 		}
 		if result.IP == "" {
 			for _, endpoint := range info.NetworkSettings.Networks {
-				if endpoint != nil && endpoint.IPAddress != "" {
-					result.IP = endpoint.IPAddress
+				if endpoint != nil && endpoint.IPAddress.IsValid() {
+					result.IP = endpoint.IPAddress.String()
 					break
 				}
 			}
@@ -308,18 +288,18 @@ func (r *Runtime) Logs(ctx context.Context, id string, options core.LogOptions) 
 			tail = "all"
 		}
 	}
-	stream, err := r.client.ContainerLogs(ctx, id, container.LogsOptions{
+	stream, err := r.client.ContainerLogs(ctx, id, client.ContainerLogsOptions{
 		ShowStdout: true, ShowStderr: true, Timestamps: true, Follow: options.Follow, Tail: tail, Since: since,
 	})
 	return stream, mapError("read logs for container "+id, err)
 }
 
 func (r *Runtime) Host(ctx context.Context) (int64, int, error) {
-	info, err := r.client.Info(ctx)
+	res, err := r.client.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		return 0, 0, fmt.Errorf("docker info: %w", err)
 	}
-	return info.MemTotal, info.NCPU, nil
+	return res.Info.MemTotal, res.Info.NCPU, nil
 }
 
 func (r *Runtime) Exits(ctx context.Context, exited func(core.ContainerExit)) {
@@ -335,13 +315,15 @@ func (r *Runtime) Exits(ctx context.Context, exited func(core.ContainerExit)) {
 }
 
 func (r *Runtime) follow(ctx context.Context, before map[string]events.Action, exited func(core.ContainerExit)) {
-	messages, errs := r.client.Events(ctx, events.ListOptions{Filters: filters.NewArgs(
-		filters.Arg("type", string(events.ContainerEventType)), filters.Arg("label", "managed-by=boreas"),
-		filters.Arg("event", string(events.ActionKill)), filters.Arg("event", string(events.ActionOOM)),
-		filters.Arg("event", string(events.ActionDie)))})
+	res := r.client.Events(ctx, client.EventsListOptions{
+		Filters: make(client.Filters).
+			Add("type", string(events.ContainerEventType)).
+			Add("label", "managed-by=boreas").
+			Add("event", string(events.ActionKill), string(events.ActionOOM), string(events.ActionDie)),
+	})
 	for {
 		select {
-		case m := <-messages:
+		case m := <-res.Messages:
 			if m.Action != events.ActionDie {
 				before[m.Actor.ID] = m.Action
 				continue
@@ -356,7 +338,7 @@ func (r *Runtime) follow(ctx context.Context, before map[string]events.Action, e
 				ID: m.Actor.ID, Project: m.Actor.Attributes["project"], Task: m.Actor.Attributes["task"],
 				Code: code, OOM: why == events.ActionOOM,
 			})
-		case <-errs:
+		case <-res.Err:
 			return
 		}
 	}

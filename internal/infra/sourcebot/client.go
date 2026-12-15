@@ -465,11 +465,11 @@ func allowedPath(file string) (string, bool) {
 	if file == "" || strings.ContainsAny(file, "\\\x00") {
 		return "", false
 	}
-	cleaned := path.Clean(strings.TrimPrefix(file, "/"))
+	cleaned := path.Clean(strings.TrimLeft(file, "/"))
 	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
 		return "", false
 	}
-	for _, segment := range strings.Split(strings.ToLower(cleaned), "/") {
+	for segment := range strings.SplitSeq(strings.ToLower(cleaned), "/") {
 		for _, pattern := range blockedNames {
 			if blocked, _ := path.Match(pattern, segment); blocked {
 				return "", false

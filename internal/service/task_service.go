@@ -72,15 +72,12 @@ func (s *TaskService) List(ctx context.Context, acc core.ProjectAccess) ([]core.
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
-	for i := range tasks {
-		tasks[i] = tasks[i].Clone()
-	}
 	return tasks, nil
 }
 
 func (s *TaskService) Get(ctx context.Context, slug, name string) (core.Task, error) {
 	task, _, err := s.get(ctx, slug, name)
-	return task.Clone(), err
+	return task, err
 }
 
 func (s *TaskService) get(ctx context.Context, slug, name string) (core.Task, core.Project, error) {
@@ -238,7 +235,7 @@ func (s *TaskService) Stop(ctx context.Context, slug, name string) (core.Task, e
 	if task, err = s.tasks.Update(ctx, task); err != nil {
 		return core.Task{}, fmt.Errorf("persist stopped task: %w", err)
 	}
-	return task.Clone(), nil
+	return task, nil
 }
 
 func (s *TaskService) Restart(ctx context.Context, slug, name string) (core.Task, error) {
@@ -279,6 +276,7 @@ func (s *TaskService) Delete(ctx context.Context, slug, name string) error {
 	s.routes.Unregister(project.Slug, name)
 	s.routes.SetRoutes(project.Slug, name, nil)
 	s.routes.SetLock(project.Slug, name, "")
+	s.routes.SetMobile(project.Slug, name, false)
 	if task.ContainerID != "" {
 		state, inspectErr := s.runtime.Inspect(ctx, task.ContainerID)
 		if inspectErr == nil && state.Exists && state.Status == core.StatusRunning {
@@ -326,6 +324,9 @@ func (s *TaskService) Update(ctx context.Context, slug, name string, in UpdateTa
 	if updated.ID != uuid.Nil && updated.PasswordHash != task.PasswordHash {
 		s.routes.SetLock(project.Slug, name, updated.PasswordHash)
 	}
+	if updated.ID != uuid.Nil && updated.FormFactor != task.FormFactor {
+		s.routes.SetMobile(project.Slug, name, updated.FormFactor == core.FormFactorMobile)
+	}
 	if err == nil && updated.DevStatus != task.DevStatus {
 		s.cfg.Notify(ctx, notification(ctx, project, name, core.NotificationStatusChanged, "🔄 Status Changed",
 			devLabel(task.DevStatus)+" ➔ "+devLabel(updated.DevStatus)))
@@ -353,7 +354,7 @@ func (s *TaskService) Deploy(ctx context.Context, slug, name, image string, rev 
 	}
 	// A retried callback for the image already running is not a new deploy, so it notifies nothing.
 	if task.Image == trimmed && !task.PendingRecreate {
-		return task.Clone(), nil
+		return task, nil
 	}
 	if rev.Repo == task.Revision.Repo {
 		rev.Previous = task.Revision.Commit
@@ -454,7 +455,7 @@ func (s *TaskService) update(ctx context.Context, task core.Task, project core.P
 		!maps.Equal(spec.Labels, task.Labels) || !maps.Equal(spec.Env, task.Env) || !maps.Equal(spec.Volumes, task.Volumes)
 	if !descriptionChanged && !noteChanged && !devStatusChanged && !formFactorChanged && !passwordChanged &&
 		!routesChanged && !containerChanged {
-		return task.Clone(), nil
+		return task, nil
 	}
 	task.Routes, task.PasswordHash = routes, hash
 	if descriptionChanged {
@@ -473,7 +474,7 @@ func (s *TaskService) update(ctx context.Context, task core.Task, project core.P
 		if task, err = s.tasks.Update(ctx, task); err != nil {
 			return core.Task{}, fmt.Errorf("persist task: %w", err)
 		}
-		return task.Clone(), nil
+		return task, nil
 	}
 
 	if spec.Image != task.Image && recreate {
@@ -499,7 +500,7 @@ func (s *TaskService) update(ctx context.Context, task core.Task, project core.P
 		return core.Task{}, fmt.Errorf("persist task: %w", err)
 	}
 	if !recreate {
-		return task.Clone(), nil
+		return task, nil
 	}
 	newID, err := s.runtime.Recreate(ctx, task.ContainerID, task.Spec(project.Slug))
 	if err != nil {
@@ -510,7 +511,7 @@ func (s *TaskService) update(ctx context.Context, task core.Task, project core.P
 		if task, err = s.tasks.Update(ctx, task); err != nil {
 			return core.Task{}, fmt.Errorf("persist recreated container: %w", err)
 		}
-		return task.Clone(), nil
+		return task, nil
 	}
 	if err := s.runtime.Start(ctx, newID); err != nil {
 		return s.failTask(ctx, task, fmt.Errorf("start recreated container: %w", err))
@@ -798,6 +799,7 @@ func (s *TaskService) Reconcile(ctx context.Context) error {
 		}
 		s.routes.SetRoutes(slug, task.Name, task.Routes)
 		s.routes.SetLock(slug, task.Name, task.PasswordHash)
+		s.routes.SetMobile(slug, task.Name, task.FormFactor == core.FormFactorMobile)
 		state, inspectErr := s.runtime.Inspect(ctx, task.ContainerID)
 		if inspectErr != nil || !state.Exists {
 			task.Status, task.ContainerIP = core.StatusUnknown, ""
@@ -881,7 +883,8 @@ func (s *TaskService) finishStart(ctx context.Context, task core.Task, slug stri
 	if err := s.routes.Register(slug, updated.Name, updated.ContainerIP, updated.Port); err != nil {
 		return core.Task{}, fmt.Errorf("register route: %w", err)
 	}
-	return updated.Clone(), nil
+	s.routes.SetMobile(slug, updated.Name, updated.FormFactor == core.FormFactorMobile)
+	return updated, nil
 }
 
 func (s *TaskService) waitReady(ctx context.Context, containerID string, port int) (core.ContainerState, error) {
@@ -915,7 +918,7 @@ func (s *TaskService) failTask(ctx context.Context, task core.Task, cause error)
 	if updated, err := s.tasks.Update(ctx, task); err == nil {
 		task = updated
 	}
-	return task.Clone(), fmt.Errorf("%w: %w", cause, core.ErrConflict)
+	return task, fmt.Errorf("%w: %w", cause, core.ErrConflict)
 }
 
 func (s *TaskService) lockTask(slug, name string) func() {
