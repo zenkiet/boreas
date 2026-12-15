@@ -70,10 +70,7 @@ func (s *AuthService) Login(ctx context.Context, username, password, device stri
 		}
 		return "", core.User{}, fmt.Errorf("lookup user: %w", err)
 	}
-	if user.Disabled() {
-		return "", core.User{}, core.ErrUnauthorized
-	}
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil || user.Disabled() {
 		return "", core.User{}, core.ErrUnauthorized
 	}
 

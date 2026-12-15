@@ -270,6 +270,10 @@ func (h *Handler) deleteCredential(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) listProjects(w http.ResponseWriter, r *http.Request) {
 	accesses, fleet, err := h.projects.Fleet(r.Context(), userFrom(r.Context()))
+	if err != nil {
+		writeServiceError(w, h.logger, err)
+		return
+	}
 	bora, images := h.projects.BoraEnabled(), h.projects.BoraImagesEnabled()
 	served := h.projects.BoraServes(r.Context(), accesses)
 	result := make([]fleetProjectDTO, len(accesses))
@@ -287,7 +291,7 @@ func (h *Handler) listProjects(w http.ResponseWriter, r *http.Request) {
 		}
 		result[i] = fleetProjectDTO{projectDTO: projectFromCore(acc.Project, acc.Role), Tasks: tasks, Bora: bora && served[i], BoraImages: images && served[i]}
 	}
-	h.reply(w, http.StatusOK, projectsResponse{Projects: result, Total: len(result), CodeSearch: h.projects.CodeSearchEnabled()}, err)
+	writeJSON(w, http.StatusOK, projectsResponse{Projects: result, Total: len(result), CodeSearch: h.projects.CodeSearchEnabled()})
 }
 
 func (h *Handler) publicProjects(w http.ResponseWriter, r *http.Request) {
@@ -298,8 +302,11 @@ func (h *Handler) publicProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	result := make([]publicProjectDTO, len(projects))
 	for i, project := range projects {
-		// Appending to an empty literal keeps a project without tasks at [] rather than null.
-		result[i] = publicProjectDTO{Slug: project.Slug, Name: project.Name, Tasks: append([]publicTaskDTO{}, grouped[project.ID]...)}
+		list := grouped[project.ID]
+		if list == nil {
+			list = []publicTaskDTO{}
+		}
+		result[i] = publicProjectDTO{Slug: project.Slug, Name: project.Name, Tasks: list}
 	}
 	h.reply(w, http.StatusOK, publicProjectsResponse{Projects: result, Total: len(result)}, err)
 }
@@ -434,12 +441,9 @@ func (h *Handler) addMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request) {
-	userID, err := uuid.Parse(r.PathValue("userID"))
-	if err != nil {
-		writeBadRequest(w)
-		return
+	if userID, ok := pathUUID(w, r, "userID"); ok {
+		h.reply(w, http.StatusOK, succeeded, h.projects.RemoveMember(r.Context(), r.PathValue("project"), userID))
 	}
-	h.reply(w, http.StatusOK, succeeded, h.projects.RemoveMember(r.Context(), r.PathValue("project"), userID))
 }
 
 func (h *Handler) listGrants(w http.ResponseWriter, r *http.Request) {
@@ -460,13 +464,10 @@ func (h *Handler) grantTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) revokeGrant(w http.ResponseWriter, r *http.Request) {
-	userID, err := uuid.Parse(r.PathValue("userID"))
-	if err != nil {
-		writeBadRequest(w)
-		return
+	if userID, ok := pathUUID(w, r, "userID"); ok {
+		h.reply(w, http.StatusOK, succeeded,
+			h.projects.Revoke(r.Context(), r.PathValue("project"), r.PathValue("name"), userID))
 	}
-	h.reply(w, http.StatusOK, succeeded,
-		h.projects.Revoke(r.Context(), r.PathValue("project"), r.PathValue("name"), userID))
 }
 
 func (h *Handler) listFolders(w http.ResponseWriter, r *http.Request) {
@@ -582,8 +583,12 @@ func (h *Handler) conversations(w http.ResponseWriter, r *http.Request, query, b
 func (h *Handler) getConversation(w http.ResponseWriter, r *http.Request) {
 	if id, ok := pathID(w, r); ok {
 		c, err := h.projects.BoraConversation(r.Context(), userFrom(r.Context()), id)
+		messages := c.Messages
+		if messages == nil {
+			messages = []core.BoraMessage{}
+		}
 		h.reply(w, http.StatusOK, conversationResponse{Conversation: conversationDTO{
-			ID: c.ID, Title: c.Title, About: c.About, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Answering: c.Answering, Messages: c.Messages,
+			ID: c.ID, Title: c.Title, About: c.About, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Answering: c.Answering, Messages: messages,
 		}}, err)
 	}
 }
@@ -619,6 +624,9 @@ func (h *Handler) boraEvent(e service.BoraEvent) (name string, data any) {
 	case "conversation":
 		return e.Name, map[string]uuid.UUID{"id": e.ID}
 	case "done":
+		if e.Message == nil {
+			return e.Name, struct{}{}
+		}
 		return e.Name, boraDone{Message: *e.Message, Title: e.Title}
 	case "reset", "stopped":
 		return e.Name, struct{}{}
@@ -632,9 +640,13 @@ func (h *Handler) boraEvent(e service.BoraEvent) (name string, data any) {
 	return e.Name, map[string]string{"text": e.Text}
 }
 
-// pathID answers 400 itself when the path's id is not a UUID.
 func pathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, err := uuid.Parse(r.PathValue("id"))
+	return pathUUID(w, r, "id")
+}
+
+// pathUUID answers 400 itself when the named path parameter is not a UUID.
+func pathUUID(w http.ResponseWriter, r *http.Request, name string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(r.PathValue(name))
 	if err != nil {
 		writeBadRequest(w)
 	}
@@ -751,10 +763,15 @@ func (h *Handler) updateState(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	act, ok := map[string]func(context.Context, string, string) (core.Task, error){
-		"start": h.tasks.Start, "stop": h.tasks.Stop, "restart": h.tasks.Restart,
-	}[strings.ToLower(req.Action)]
-	if !ok {
+	var act func(context.Context, string, string) (core.Task, error)
+	switch strings.ToLower(req.Action) {
+	case "start":
+		act = h.tasks.Start
+	case "stop":
+		act = h.tasks.Stop
+	case "restart":
+		act = h.tasks.Restart
+	default:
 		writeServiceError(w, h.logger, core.ErrInvalidInput)
 		return
 	}

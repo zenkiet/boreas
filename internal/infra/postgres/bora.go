@@ -72,7 +72,7 @@ func (s *BoraStore) List(ctx context.Context, userID uuid.UUID, admin bool, quer
 			userID, admin, at, before.ID, limit)
 	}
 	// Letters and digits only, so no tsquery syntax gets through.
-	words := strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+	words := strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	if len(words) == 0 {
 		return nil, nil
 	}

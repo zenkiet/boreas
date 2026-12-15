@@ -2,11 +2,13 @@ package httptransport
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/swaggest/jsonschema-go"
@@ -104,10 +106,14 @@ func addOperation(reflector *openapi3.Reflector, r route) error {
 	return reflector.AddOperation(oc)
 }
 
+var (
+	operationIDReplacer = strings.NewReplacer("/", "-", "{", "", "}", "")
+	cachedOpenAPISpec   = sync.OnceValues(OpenAPISpec)
+)
+
 func operationID(r route) string {
 	path := strings.TrimPrefix(r.path, "/api/v1/")
-	replacer := strings.NewReplacer("/", "-", "{", "", "}", "")
-	return strings.ToLower(r.method) + "-" + replacer.Replace(path)
+	return strings.ToLower(r.method) + "-" + operationIDReplacer.Replace(path)
 }
 
 func MarshalOpenAPIYAML() ([]byte, error) {
@@ -161,7 +167,7 @@ func ardManifest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) openapiJSON(w http.ResponseWriter, _ *http.Request) {
-	spec, err := OpenAPISpec()
+	spec, err := cachedOpenAPISpec()
 	h.reply(w, http.StatusOK, spec, err)
 }
 
@@ -193,5 +199,5 @@ Scalar.createApiReference("#docs", {
 
 func (h *Handler) docsPage(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(docsPage))
+	_, _ = io.WriteString(w, docsPage)
 }

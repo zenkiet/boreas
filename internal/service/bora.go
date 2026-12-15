@@ -677,21 +677,25 @@ func (s *ProjectService) AddBoraRan(ctx context.Context, actor core.User, id uui
 
 // DeleteBora deletes one conversation, or with a nil id every one of the actor's, and stops their running turns.
 func (s *ProjectService) DeleteBora(ctx context.Context, actor core.User, id *uuid.UUID) error {
+	stoppedFirst := false
+	s.turnsMu.Lock()
+	for cid, t := range s.turns {
+		if t.user == actor.ID && !t.spec && (id == nil || cid == *id) {
+			t.cancel()
+			if t.first {
+				stoppedFirst = true
+			}
+		}
+	}
+	s.turnsMu.Unlock()
 	images, err := s.Conversations.Delete(ctx, actor.ID, actor.IsAdmin(), id)
+	if stoppedFirst && errors.Is(err, core.ErrNotFound) {
+		err = nil
+	}
 	if s.Images != nil {
 		// Best effort: the bucket's lifecycle rule removes what this misses.
 		for _, image := range images {
 			_ = s.Images.Delete(ctx, imageKey(actor.ID, image))
-		}
-	}
-	s.turnsMu.Lock()
-	defer s.turnsMu.Unlock()
-	for cid, t := range s.turns {
-		if t.user == actor.ID && !t.spec && (id == nil || cid == *id) {
-			t.cancel()
-			if t.first && errors.Is(err, core.ErrNotFound) {
-				err = nil
-			}
 		}
 	}
 	return wrap("delete conversation", err)
@@ -725,6 +729,9 @@ func (s *ProjectService) BoraImage(ctx context.Context, actor core.User, id uuid
 func imageKey(user, id uuid.UUID) string { return "bora/" + user.String() + "/" + id.String() }
 
 func (s *ProjectService) loadImages(ctx context.Context, user uuid.UUID, ids []uuid.UUID) ([]core.Image, error) {
+	if s.Images == nil {
+		return nil, nil
+	}
 	images := make([]core.Image, 0, len(ids))
 	for _, id := range ids {
 		body, mime, err := s.Images.Get(ctx, imageKey(user, id))

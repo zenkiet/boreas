@@ -14,8 +14,9 @@ type SpecStore struct{ pool *pgxpool.Pool }
 
 func NewSpecStore(pool *pgxpool.Pool) *SpecStore { return &SpecStore{pool: pool} }
 
-const visibleSpec = `($2 OR cardinality(s.projects) = (
-	SELECT count(*) FROM project_members m WHERE m.user_id = $1 AND m.project_id = ANY(s.projects)))`
+const visibleSpec = `($2 OR (EXISTS (SELECT 1 FROM projects p WHERE p.id = ANY(s.projects)) AND NOT EXISTS (
+	SELECT 1 FROM projects p WHERE p.id = ANY(s.projects) AND NOT EXISTS (
+		SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = $1))))`
 
 const (
 	specPeople = `s.created_by, coalesce(u.username, ''), s.stop, s.stopped_by, coalesce(st.username, ''), s.created_at, s.updated_at`

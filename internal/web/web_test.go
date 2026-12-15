@@ -29,6 +29,7 @@ func testHandler(t *testing.T) http.Handler {
 	t.Helper()
 	const indexHTML = "<!doctype html><html><body>index</body></html>"
 	return handler(fstest.MapFS{
+		".gitkeep":           {},
 		"index.html":         {Data: []byte(indexHTML)},
 		"index.html.gz":      {Data: gzipBytes(t, indexHTML)},
 		"index.html.br":      {Data: []byte("fake-brotli-index")},
@@ -117,6 +118,7 @@ func TestHandlerAnswersMissingFilesWith404(t *testing.T) {
 	h := testHandler(t)
 	for path, want := range map[string]int{
 		"/favicon.ico": http.StatusNotFound, "/.well-known/ai-catalog.json": http.StatusNotFound,
+		"/.gitkeep": http.StatusNotFound, "/index.html.br": http.StatusNotFound, "/index.html.gz": http.StatusNotFound,
 		"/llms.txt": http.StatusOK, "/portal/v1.2": http.StatusOK,
 	} {
 		rr := httptest.NewRecorder()

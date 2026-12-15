@@ -553,7 +553,7 @@ func CleanRoutes(routes []Route) ([]Route, error) {
 // CleanRouteURL drops dot segments and a trailing slash from the base path.
 func CleanRouteURL(raw string) (string, error) {
 	u, err := url.Parse(raw)
-	if err != nil || len(raw) > 2048 || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" ||
+	if err != nil || len(raw) > 2048 || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" ||
 		u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return "", errors.Join(ErrInvalidInput, errors.New(badRouteURL))
 	}

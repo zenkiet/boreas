@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -38,14 +39,15 @@ func New(project, keyfile string, logger *slog.Logger) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read FCM keyfile: %w", err)
 	}
-	creds, err := google.CredentialsFromJSONWithType(context.Background(), key, google.ServiceAccount,
+	oauthCtx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
+	creds, err := google.CredentialsFromJSONWithType(oauthCtx, key, google.ServiceAccount,
 		"https://www.googleapis.com/auth/firebase.messaging")
 	if err != nil {
 		return nil, fmt.Errorf("parse FCM keyfile: %w", err)
 	}
 	return &Client{
 		url:    "https://fcm.googleapis.com/v1/projects/" + project + "/messages:send",
-		client: oauth2.NewClient(context.Background(), creds.TokenSource),
+		client: oauth2.NewClient(oauthCtx, creds.TokenSource),
 		logger: logger,
 	}, nil
 }
@@ -91,10 +93,11 @@ func (c *Client) post(ctx context.Context, token string, n core.Notification) (b
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 		return false, nil
 	}
 	var st status
-	_ = json.NewDecoder(resp.Body).Decode(&st)
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&st)
 	if st.forgotten() {
 		return true, nil
 	}

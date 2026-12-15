@@ -182,7 +182,7 @@ type taskPath struct {
 }
 
 type createTaskRequest struct {
-	Project     string            `json:"-" path:"project" example:"demo"`
+	projectPath
 	Name        string            `json:"name" example:"web"`
 	Description string            `json:"description,omitempty"`
 	Note        string            `json:"note,omitempty"`
@@ -198,14 +198,12 @@ type createTaskRequest struct {
 const maxAssignees = 50
 
 type assigneesRequest struct {
-	Project string      `json:"-" path:"project" example:"demo"`
-	Name    string      `json:"-" path:"name" example:"web"`
+	taskPath
 	UserIDs []uuid.UUID `json:"user_ids" maxItems:"50"`
 }
 
 type updateTaskRequest struct {
-	Project     string             `json:"-" path:"project" example:"demo"`
-	Name        string             `json:"-" path:"name" example:"web"`
+	taskPath
 	Description *string            `json:"description,omitempty"`
 	Note        *string            `json:"note,omitempty"`
 	NoteWas     *string            `json:"note_was,omitempty"`
@@ -222,8 +220,7 @@ type updateTaskRequest struct {
 }
 
 type checkRouteRequest struct {
-	Project string `json:"-" path:"project" example:"demo"`
-	Name    string `json:"-" path:"name" example:"web"`
+	taskPath
 	URL     string `json:"url" example:"http://10.20.0.15:8080"`
 	AnyCert bool   `json:"any_cert,omitempty"`
 }
@@ -235,8 +232,7 @@ type routeCheckResponse struct {
 }
 
 type reportBuildRequest struct {
-	Project  string          `json:"-" path:"project" example:"demo"`
-	Name     string          `json:"-" path:"name" example:"web"`
+	taskPath
 	State    core.BuildState `json:"state"`
 	Stage    string          `json:"stage,omitempty" maxLength:"100" example:"Test"`
 	Progress int             `json:"progress,omitempty" minimum:"0" maximum:"100" example:"40"`
@@ -244,32 +240,28 @@ type reportBuildRequest struct {
 }
 
 type deployTaskRequest struct {
-	Project string `json:"-" path:"project" example:"demo"`
-	Name    string `json:"-" path:"name" example:"web"`
-	Image   string `json:"image" example:"ghcr.io/acme/web@sha256:0000000000000000000000000000000000000000000000000000000000000000"`
+	taskPath
+	Image string `json:"image" example:"ghcr.io/acme/web@sha256:0000000000000000000000000000000000000000000000000000000000000000"`
 	// Repository and Revision name the commit the image was built from, so Bora reads the code the task runs.
 	Repository string `json:"repository,omitempty" example:"github.com/acme/web"`
 	Revision   string `json:"revision,omitempty" example:"4f2f39c2cece1503771938c3880b8a616b54f046"`
 }
 
 type updateStateRequest struct {
-	Project string `json:"-" path:"project" example:"demo"`
-	Name    string `json:"-" path:"name" example:"web"`
-	Action  string `json:"action" enum:"start,stop,restart" example:"start"`
+	taskPath
+	Action string `json:"action" enum:"start,stop,restart" example:"start"`
 }
 
 type logsRequest struct {
-	Project  string `json:"-" path:"project" example:"demo"`
-	Name     string `json:"-" path:"name" example:"web"`
-	Tail     int    `query:"tail" minimum:"0" default:"100"`
-	Download bool   `query:"download"`
+	taskPath
+	Tail     int  `query:"tail" minimum:"0" default:"100"`
+	Download bool `query:"download"`
 }
 
 type streamLogsRequest struct {
-	Project string    `json:"-" path:"project" example:"demo"`
-	Name    string    `json:"-" path:"name" example:"web"`
-	Tail    int       `query:"tail" minimum:"0" default:"100"`
-	Since   time.Time `query:"since"`
+	taskPath
+	Tail  int       `query:"tail" minimum:"0" default:"100"`
+	Since time.Time `query:"since"`
 }
 
 type foldersResponse struct {
@@ -333,7 +325,7 @@ type createProjectRequest struct {
 }
 
 type updateProjectRequest struct {
-	Project              string             `json:"-" path:"project" example:"demo"`
+	projectPath
 	Name                 *string            `json:"name,omitempty"`
 	RegistryCredentialID nullableUUID       `json:"registry_credential_id,omitzero"`
 	DefaultImage         *string            `json:"default_image,omitempty" example:"nginx:alpine"`
@@ -343,15 +335,15 @@ type updateProjectRequest struct {
 }
 
 type addMemberRequest struct {
-	Project string           `json:"-" path:"project" example:"demo"`
-	UserID  uuid.UUID        `json:"user_id,omitzero"`
-	User    string           `json:"user,omitempty" example:"linh"`
-	Role    core.ProjectRole `json:"role,omitempty"`
+	projectPath
+	UserID uuid.UUID        `json:"user_id,omitzero"`
+	User   string           `json:"user,omitempty" example:"linh"`
+	Role   core.ProjectRole `json:"role,omitempty"`
 }
 
 type memberPath struct {
-	Project string    `json:"-" path:"project" example:"demo"`
-	UserID  uuid.UUID `json:"-" path:"userID"`
+	projectPath
+	UserID uuid.UUID `json:"-" path:"userID"`
 }
 
 type memberDTO struct {
@@ -550,16 +542,14 @@ type membersResponse struct {
 }
 
 type grantRequest struct {
-	Project string           `json:"-" path:"project" example:"demo"`
-	Name    string           `json:"-" path:"name" example:"web"`
-	UserID  uuid.UUID        `json:"user_id"`
-	Role    core.ProjectRole `json:"role,omitempty"`
+	taskPath
+	UserID uuid.UUID        `json:"user_id"`
+	Role   core.ProjectRole `json:"role,omitempty"`
 }
 
 type grantPath struct {
-	Project string    `json:"-" path:"project" example:"demo"`
-	Name    string    `json:"-" path:"name" example:"web"`
-	UserID  uuid.UUID `json:"-" path:"userID"`
+	taskPath
+	UserID uuid.UUID `json:"-" path:"userID"`
 }
 
 type grantDTO struct {
@@ -580,7 +570,7 @@ type notificationsPage struct {
 }
 
 type notificationsRequest struct {
-	Project string `json:"-" path:"project" example:"demo"`
+	projectPath
 	notificationsPage
 }
 
@@ -603,8 +593,8 @@ type notificationDTO struct {
 }
 
 type notificationSeenPath struct {
-	Project string    `json:"-" path:"project" example:"demo"`
-	ID      uuid.UUID `json:"-" path:"id"`
+	projectPath
+	idPath
 }
 
 type notificationsResponse struct {
