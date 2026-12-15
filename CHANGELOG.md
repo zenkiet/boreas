@@ -2,6 +2,15 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.2 - 2026-12-15
+#### 🐛 Bug Fixes
+- 🐛 resolve concurrency, proxy, HTTP, web, and store bugs - (f1112b8) - Zen Kiet
+#### ♻️ Code Refactoring
+- ♻️ optimize DB, shutdown, OpenAPI, and extract BoraService - (a92cedf) - Zen Kiet
+- ♻️ migrate to Moby SDK, modernize Go stack, and add CI - (b4a91a4) - Zen Kiet
+
+- - -
+
 ## v1.38.1 - 2026-12-12
 #### 🐛 Bug Fixes
 - (**push**) 🐛 send every push at high priority - (8161619) - Zen Kiet
