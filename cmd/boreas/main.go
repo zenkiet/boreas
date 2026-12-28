@@ -134,7 +134,7 @@ func run(logger *slog.Logger) error {
 			Notify:           notify,
 		},
 	)
-	boraCfg := service.BoraConfig{Logs: taskLogs(tasks), Metrics: tasks.Metrics, Changed: events.Publish}
+	boraCfg := service.BoraConfig{Logs: taskLogs(tasks), Metrics: tasks.Metrics, Changed: events.PublishPrivate}
 	if cfg.Sourcebot.Enabled() {
 		boraCfg.Code = sourcebot.New(cfg.Sourcebot.URL, cfg.Sourcebot.APIKey)
 	}

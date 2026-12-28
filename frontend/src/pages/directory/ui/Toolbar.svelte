@@ -5,7 +5,7 @@
 	import { StatusGlyph } from '#entities/task';
 	import { DEV_STATUSES, DEV_STATUS_LABEL, devCounts } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
-	import { Count, roving, scrollHints, Segmented } from '#shared/ui';
+	import { Count, roving, Segmented } from '#shared/ui';
 
 	import type { GroupBy } from '../model/groups.ts';
 	import { replaceWith, urlState } from '../model/url-state.ts';
@@ -33,10 +33,9 @@
 	{@attach roving}
 >
 	<div
-		class="flex [scrollbar-width:none] flex-wrap gap-1.5 @max-[720px]/main:-mx-4 @max-[720px]/main:scroll-fade @max-[720px]/main:scroll-px-8 @max-[720px]/main:flex-nowrap @max-[720px]/main:overflow-x-auto @max-[720px]/main:overflow-y-hidden @max-[720px]/main:px-4 @max-[720px]/main:pb-0.5"
+		class="flex [scrollbar-width:none] flex-wrap gap-1.5 @max-[720px]/main:-mx-4 @max-[720px]/main:flex-nowrap @max-[720px]/main:overflow-x-auto @max-[720px]/main:overflow-y-hidden @max-[720px]/main:px-4 @max-[720px]/main:pb-0.5"
 		role="group"
 		aria-label="Filter by status"
-		{@attach scrollHints}
 	>
 		<button
 			type="button"

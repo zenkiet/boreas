@@ -1,6 +1,9 @@
 package httptransport
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +18,41 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func etagOf(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:12]) + `"`
+}
+
+func matchesETag(r *http.Request, tag string) bool {
+	hdr := r.Header.Get("If-None-Match")
+	if hdr == "" {
+		return false
+	}
+	for part := range strings.SplitSeq(hdr, ",") {
+		cand := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(part), "W/"))
+		if cand == "*" || cand == tag {
+			return true
+		}
+	}
+	return false
+}
+
+func writeCachedJSON(w http.ResponseWriter, r *http.Request, value any) {
+	var buf bytes.Buffer
+	_ = json.NewEncoder(&buf).Encode(value)
+	body := buf.Bytes()
+	tag := etagOf(body)
+	w.Header().Set("ETag", tag)
+	w.Header().Set("Cache-Control", "no-cache")
+	if matchesETag(r, tag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 // decode answers 400 itself on a malformed, oversized or trailing body, so callers only return.

@@ -130,7 +130,7 @@ func APIHandler(tasks TaskService, auth AuthService, projects ProjectService, bo
 		if r.access != accessPublic {
 			// Public writes never publish: a failed login must not make every open client refetch.
 			if r.method != http.MethodGet && !r.quiet {
-				handler = h.publishing(handler)
+				handler = h.publishing(handler, r.privateOnly)
 			}
 			handler = h.authorize(r.access, handler)
 		}

@@ -243,6 +243,8 @@
 }
 
 @utility seg {
+	position: relative;
+	isolation: isolate;
 	display: inline-flex;
 	gap: 2px;
 	padding: 2px;
@@ -251,6 +253,8 @@
 }
 
 @utility seg-btn {
+	position: relative;
+	z-index: 1;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -264,10 +268,7 @@
 	line-height: var(--text-footnote--line-height);
 	white-space: nowrap;
 	cursor: pointer;
-	position: relative;
-	isolation: isolate;
 	transition:
-		background-color 200ms var(--ease-out),
 		color 200ms var(--ease-out),
 		scale 120ms var(--ease-out);
 
@@ -287,12 +288,14 @@
 
 @utility seg-thumb {
 	position: absolute;
-	inset: 0;
-	z-index: -1;
+	inset-block: 2px;
+	inset-inline-start: 0;
+	z-index: 0;
 	border: 1px solid transparent;
-	border-radius: inherit;
+	border-radius: 999px;
 	background-color: var(--app-thumb);
 	box-shadow: var(--app-thumb-shadow);
+	pointer-events: none;
 }
 
 @utility pop {
@@ -365,58 +368,6 @@
 		inset-inline: 12px 0;
 		block-size: 1px;
 		background-color: var(--app-sep);
-	}
-}
-
-@utility scroll-fade {
-	--fade-size: 2rem;
-	--fade-dir: right;
-	--fade-start-pos: 0;
-	--fade-end-pos: 100%;
-	mask:
-		linear-gradient(black, black) no-clip subtract,
-		linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 /
-			var(--fade-start) 100% no-repeat no-clip,
-		linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end)
-			100% no-repeat no-clip;
-	transition:
-		--fade-start 0.2s,
-		--fade-end 0.2s;
-
-	&:dir(rtl) {
-		--fade-dir: left;
-		--fade-start-pos: 100%;
-		--fade-end-pos: 0;
-	}
-
-	&[data-more-start] {
-		--fade-start: var(--fade-size);
-	}
-
-	&[data-more-end] {
-		--fade-end: var(--fade-size);
-	}
-
-	@supports (animation-timeline: scroll()) {
-		animation:
-			reveal-fade-start linear both,
-			hide-fade-end linear both;
-		animation-timeline: scroll(self inline);
-		animation-range:
-			0 var(--fade-size),
-			calc(100% - var(--fade-size)) 100%;
-	}
-}
-
-@keyframes reveal-fade-start {
-	to {
-		--fade-start: var(--fade-size);
-	}
-}
-
-@keyframes hide-fade-end {
-	from {
-		--fade-end: var(--fade-size);
 	}
 }
 
@@ -493,16 +444,4 @@
 	syntax: '<number>';
 	inherits: true;
 	initial-value: 0;
-}
-
-@property --fade-start {
-	syntax: '<length>';
-	inherits: false;
-	initial-value: 0px;
-}
-
-@property --fade-end {
-	syntax: '<length>';
-	inherits: false;
-	initial-value: 0px;
 }

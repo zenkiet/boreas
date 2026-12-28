@@ -18,7 +18,10 @@
 </script>
 
 <article
-	class="relative flex scale-100 flex-col gap-2 rounded-nest bg-surface p-3 shadow-1 transition-[box-shadow,scale] duration-200 ease-out hover:ring-1 hover:ring-line has-[[aria-current]]:ring-2 has-[[aria-current]]:ring-accent motion-safe:active:scale-[0.98]"
+	class={[
+		'relative flex scale-100 flex-col gap-2 rounded-nest bg-surface p-3 shadow-1 transition-[box-shadow,scale] duration-200 ease-out hover:ring-1 hover:ring-line motion-safe:active:scale-[0.98]',
+		open && 'ring-2 ring-accent'
+	]}
 	{@attach flash(taskSignature(task))}
 >
 	<button

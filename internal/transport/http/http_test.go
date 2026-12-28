@@ -1230,3 +1230,74 @@ func TestOnlySessionsAct(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicDirectoryCacheETagAndSSEIsolation(t *testing.T) {
+	hub := NewHub()
+	privCh, unsubPriv := hub.subscribe()
+	defer unsubPriv()
+	pubCh, unsubPub := hub.subscribePublic()
+	defer unsubPub()
+	<-privCh
+	<-pubCh
+
+	calls := 0
+	projects := &stubProjects{directory: func(context.Context) ([]core.Project, []core.FleetTask, error) {
+		calls++
+		return []core.Project{{ID: uuid.New(), Slug: "demo", Name: "Demo"}}, nil, nil
+	}}
+	h := APIHandler(stubTasks{}, &stubAuth{user: testAdmin}, projects, projects, &stubPush{}, hub, "test", slog.New(slog.DiscardHandler))
+
+	// First request builds snapshot; second request with gzip hits cache; third with If-None-Match gets 304.
+	r1 := do(h, httptest.NewRequest(http.MethodGet, "/api/v1/public/projects", nil))
+	etag := r1.Header().Get("ETag")
+	if r1.Code != http.StatusOK || etag == "" || calls != 1 {
+		t.Fatalf("r1 = %d etag=%q calls=%d", r1.Code, etag, calls)
+	}
+	gzReq := httptest.NewRequest(http.MethodGet, "/api/v1/public/projects", nil)
+	gzReq.Header.Set("Accept-Encoding", "gzip")
+	r2 := do(h, gzReq)
+	zr, err := gzip.NewReader(r2.Body)
+	if r2.Code != http.StatusOK || r2.Header().Get("Content-Encoding") != "gzip" || err != nil || calls != 1 {
+		t.Fatalf("r2 = %d enc=%q err=%v calls=%d", r2.Code, r2.Header().Get("Content-Encoding"), err, calls)
+	}
+	if data, _ := io.ReadAll(zr); string(data) != r1.Body.String() {
+		t.Fatalf("pre-gzipped mismatch: %q vs %q", data, r1.Body.String())
+	}
+	cond := httptest.NewRequest(http.MethodGet, "/api/v1/public/projects", nil)
+	cond.Header.Set("If-None-Match", etag)
+	if r3 := do(h, cond); r3.Code != http.StatusNotModified || r3.Body.Len() != 0 || calls != 1 {
+		t.Fatalf("304 = %d len=%d calls=%d", r3.Code, r3.Body.Len(), calls)
+	}
+
+	// Private write wakes private stream only and keeps public snapshot cached.
+	hub.PublishPrivate()
+	<-privCh
+	select {
+	case <-pubCh:
+		t.Fatal("PublishPrivate woke public stream")
+	default:
+	}
+	if r4 := do(h, httptest.NewRequest(http.MethodGet, "/api/v1/public/projects", nil)); r4.Code != http.StatusOK || calls != 1 {
+		t.Fatalf("after PublishPrivate: %d calls=%d, want 1", r4.Code, calls)
+	}
+
+	// Public write wakes both streams and invalidates cache.
+	hub.Publish()
+	<-privCh
+	<-pubCh
+	if r5 := do(h, httptest.NewRequest(http.MethodGet, "/api/v1/public/projects", nil)); r5.Code != http.StatusOK || calls != 2 {
+		t.Fatalf("after Publish: %d calls=%d, want 2", r5.Code, calls)
+	}
+
+	// Authenticated /api/v1/projects supports ETag and 304.
+	p1 := do(h, authed(http.MethodGet, "/api/v1/projects", nil))
+	pTag := p1.Header().Get("ETag")
+	if p1.Code != http.StatusOK || pTag == "" {
+		t.Fatalf("projects = %d etag=%q", p1.Code, pTag)
+	}
+	pCond := authed(http.MethodGet, "/api/v1/projects", nil)
+	pCond.Header.Set("If-None-Match", pTag)
+	if p2 := do(h, pCond); p2.Code != http.StatusNotModified || p2.Body.Len() != 0 {
+		t.Fatalf("projects 304 = %d len=%d", p2.Code, p2.Body.Len())
+	}
+}

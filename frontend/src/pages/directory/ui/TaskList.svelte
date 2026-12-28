@@ -3,7 +3,7 @@
 	import { taskKey, taskSignature } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { plural } from '#shared/lib';
-	import { flash, move, rise } from '#shared/ui';
+	import { flash } from '#shared/ui';
 
 	import { groupTasks } from '../model/groups.ts';
 	import { urlState } from '../model/url-state.ts';
@@ -29,19 +29,17 @@
 		<section
 			class="mb-6 last:mb-0"
 			aria-label="{group.label}, {plural(group.tasks.length, 'task')}"
-			animate:move
-			transition:rise
 		>
 			<GroupHead {group} />
 			<div class={CARD}>
 				{#each group.tasks as task (taskKey(task))}
+					{const active = $derived(urlState.task === taskKey(task))}
 					<div
 						class={[
 							ROW,
-							'transition-colors duration-[120ms] ease-out hover:bg-fill-1 has-[[aria-current]]:bg-accent-soft'
+							'transition-colors duration-[120ms] ease-out hover:bg-fill-1',
+							active && 'bg-accent-soft'
 						]}
-						animate:move
-						transition:rise
 						{@attach flash(taskSignature(task))}
 					>
 						<TaskRow {task} {needle} {projectColumn} />

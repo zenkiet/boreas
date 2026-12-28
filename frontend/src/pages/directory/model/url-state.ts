@@ -78,8 +78,6 @@ export const closeTask = () => {
 	history.back();
 };
 
-const VIEW = ['person', 'group', 'view'];
-
 type Hop = { url: URL } | null;
 
 export const switchesView = ({ from, to }: { from: Hop; to: Hop }) =>
@@ -87,7 +85,7 @@ export const switchesView = ({ from, to }: { from: Hop; to: Hop }) =>
 	!!to &&
 	!to.url.searchParams.has('task') &&
 	(from.url.pathname !== to.url.pathname ||
-		VIEW.some((key) => from.url.searchParams.get(key) !== to.url.searchParams.get(key)));
+		from.url.searchParams.get('person') !== to.url.searchParams.get('person'));
 
 const scoped = (hop: Hop) =>
 	!!hop && (hop.url.pathname !== '/' || hop.url.searchParams.has('person'));

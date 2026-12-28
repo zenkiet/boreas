@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/zenkiet/boreas/internal/core"
+	"golang.org/x/sync/errgroup"
 )
 
 type ProjectService struct {
@@ -71,16 +72,30 @@ func (s *ProjectService) List(ctx context.Context, actor core.User) ([]core.Proj
 
 // Fleet groups by project ID every task the actor reaches, with their effective role on each.
 func (s *ProjectService) Fleet(ctx context.Context, actor core.User) ([]core.ProjectAccess, map[uuid.UUID][]core.FleetTask, error) {
-	accesses, err := s.List(ctx, actor)
-	if err != nil {
-		return nil, nil, err
-	}
-	grants, err := s.GrantedRoles(ctx, actor.ID)
-	if err != nil {
-		return nil, nil, err
-	}
-	tasks, err := s.tasksWithDeploys(ctx)
-	if err != nil {
+	var (
+		accesses []core.ProjectAccess
+		grants   map[uuid.UUID]core.ProjectRole
+		deploys  map[uuid.UUID]core.Notification
+		rawTasks []core.Task
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() (err error) { accesses, err = s.List(gctx, actor); return })
+	g.Go(func() (err error) { grants, err = s.GrantedRoles(gctx, actor.ID); return })
+	g.Go(func() (err error) {
+		deploys, err = s.notifications.LastDeploys(gctx)
+		if err != nil {
+			return fmt.Errorf("list last deploys: %w", err)
+		}
+		return nil
+	})
+	g.Go(func() (err error) {
+		rawTasks, err = s.tasks.ListAll(gctx)
+		if err != nil {
+			return fmt.Errorf("list tasks: %w", err)
+		}
+		return nil
+	})
+	if err := g.Wait(); err != nil {
 		return nil, nil, err
 	}
 	reach := make(map[uuid.UUID]core.ProjectAccess, len(accesses))
@@ -88,7 +103,7 @@ func (s *ProjectService) Fleet(ctx context.Context, actor core.User) ([]core.Pro
 		reach[acc.Project.ID] = acc
 	}
 	fleet := make(map[uuid.UUID][]core.FleetTask, len(accesses))
-	for _, task := range tasks {
+	for _, task := range mergeDeploys(rawTasks, deploys) {
 		acc, member := reach[task.ProjectID]
 		grant, granted := grants[task.ID]
 		if !member || (!acc.AllTasks && !granted) {
@@ -100,15 +115,7 @@ func (s *ProjectService) Fleet(ctx context.Context, actor core.User) ([]core.Pro
 	return accesses, fleet, nil
 }
 
-func (s *ProjectService) tasksWithDeploys(ctx context.Context) ([]core.FleetTask, error) {
-	deploys, err := s.notifications.LastDeploys(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list last deploys: %w", err)
-	}
-	tasks, err := s.tasks.ListAll(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list tasks: %w", err)
-	}
+func mergeDeploys(tasks []core.Task, deploys map[uuid.UUID]core.Notification) []core.FleetTask {
 	result := make([]core.FleetTask, len(tasks))
 	for i, task := range tasks {
 		result[i].Task = task
@@ -116,7 +123,7 @@ func (s *ProjectService) tasksWithDeploys(ctx context.Context) ([]core.FleetTask
 			result[i].LastDeploy = &deploy
 		}
 	}
-	return result, nil
+	return result
 }
 
 func (s *ProjectService) GrantedRoles(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]core.ProjectRole, error) {
@@ -126,15 +133,37 @@ func (s *ProjectService) GrantedRoles(ctx context.Context, userID uuid.UUID) (ma
 
 // Directory lists every project and task for the anonymous environment index.
 func (s *ProjectService) Directory(ctx context.Context) ([]core.Project, []core.FleetTask, error) {
-	projects, err := s.projects.List(ctx)
-	if err != nil {
-		return nil, nil, fmt.Errorf("list projects: %w", err)
-	}
-	tasks, err := s.tasksWithDeploys(ctx)
-	if err != nil {
+	var (
+		projects []core.Project
+		deploys  map[uuid.UUID]core.Notification
+		rawTasks []core.Task
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() (err error) {
+		projects, err = s.projects.List(gctx)
+		if err != nil {
+			return fmt.Errorf("list projects: %w", err)
+		}
+		return nil
+	})
+	g.Go(func() (err error) {
+		deploys, err = s.notifications.LastDeploys(gctx)
+		if err != nil {
+			return fmt.Errorf("list last deploys: %w", err)
+		}
+		return nil
+	})
+	g.Go(func() (err error) {
+		rawTasks, err = s.tasks.ListAll(gctx)
+		if err != nil {
+			return fmt.Errorf("list tasks: %w", err)
+		}
+		return nil
+	})
+	if err := g.Wait(); err != nil {
 		return nil, nil, err
 	}
-	return projects, tasks, nil
+	return projects, mergeDeploys(rawTasks, deploys), nil
 }
 
 func (s *ProjectService) Get(ctx context.Context, slug string) (core.Project, error) {

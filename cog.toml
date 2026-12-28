@@ -2,12 +2,12 @@ from_latest_tag = true
 ignore_merge_commits = true
 ignore_fixup_commits = true
 disable_changelog = false
-disable_bump_commit =false
+disable_bump_commit = false
 tag_prefix = "v"
 
 generate_mono_repository_global_tag = true
 generate_mono_repository_package_tags = true
-branch_whitelist = ["main"]
+branch_whitelist = ["develop"]
 skip_ci = "[skip ci]"
 skip_untracked = false
 
@@ -15,14 +15,14 @@ pre_bump_hooks = [
   "make -s frontend",
   "make -s lint",
   "go test -v ./...",
-  "make openapi-check"
+  "make openapi-check",
 ]
 
 post_bump_hooks = [
   "git commit --amend -m 'chore: 🔖 bump version {{version}}'",
   "git tag --force {{version_tag}}",
   "git push origin main",
-  "git push origin --tags"
+  "git push origin --tags",
 ]
 
 pre_package_bump_hooks = []

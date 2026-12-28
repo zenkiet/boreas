@@ -29,8 +29,18 @@ func (s *TaskStore) List(ctx context.Context, projectID, userID uuid.UUID, allTa
 }
 
 func (s *TaskStore) ListAll(ctx context.Context) ([]core.Task, error) {
-	return many(ctx, s.pool, scanTask, "list all tasks", "scan tasks",
-		`SELECT `+taskColumns+` FROM tasks ORDER BY created_at, name`)
+	return many(ctx, s.pool, scanTask, "list all tasks", "scan tasks", `
+		SELECT t.id, t.project_id, t.name, t.description, t.note, t.image, t.status, t.dev_status, t.form_factor, t.password_hash, t.port,
+			t.container_id, t.container_ip, t.labels, t.env, t.volumes, t.routes, t.build, t.revision, t.pending_recreate, t.error, t.created_at, t.updated_at,
+			COALESCE(a.assignees, '[]')
+		FROM tasks t
+		LEFT JOIN (
+			SELECT g.task_id, json_agg(json_build_object('user_id', g.user_id, 'username', u.username, 'avatar_at', u.avatar_at, 'role', g.role)
+				ORDER BY u.username) AS assignees
+			FROM task_grants g JOIN users u ON u.id = g.user_id
+			GROUP BY g.task_id
+		) a ON a.task_id = t.id
+		ORDER BY t.created_at, t.name`)
 }
 
 func (s *TaskStore) GetByName(ctx context.Context, projectID uuid.UUID, name string) (core.Task, error) {

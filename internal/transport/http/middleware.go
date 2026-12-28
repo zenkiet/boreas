@@ -65,12 +65,16 @@ func (w *responseRecorder) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (h *Handler) publishing(next http.HandlerFunc) http.HandlerFunc {
+func (h *Handler) publishing(next http.HandlerFunc, privateOnly bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		rw := &responseRecorder{ResponseWriter: w}
 		next(rw, r)
 		if cmp.Or(rw.status, http.StatusOK) < http.StatusBadRequest {
-			h.events.Publish()
+			if privateOnly {
+				h.events.PublishPrivate()
+			} else {
+				h.events.Publish()
+			}
 		}
 	}
 }
@@ -132,6 +136,7 @@ func (w *gzipWriter) WriteHeader(status int) {
 		w.decided = true
 		header := w.Header()
 		if strings.HasPrefix(header.Get("Content-Type"), "application/json") &&
+			header.Get("Content-Encoding") == "" &&
 			status != http.StatusNoContent && status != http.StatusNotModified {
 			header.Set("Content-Encoding", "gzip")
 			header.Del("Content-Length")

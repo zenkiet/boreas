@@ -43,6 +43,8 @@ type route struct {
 	empty bool
 	// quiet writes skip the change signal: a conversation is private, so it must not wake everyone's fleet.
 	quiet bool
+	// privateOnly writes wake authenticated streams without invalidating or waking the public directory.
+	privateOnly bool
 }
 
 const readSSE = "Read it with fetch and a stream reader: EventSource cannot send the Authorization header."
@@ -204,7 +206,7 @@ var routeTable = [...]route{
 		method: http.MethodPost, path: "/api/v1/users", access: accessAdmin, handler: (*Handler).createUser,
 		tag: "users", summary: "Create a user",
 		req: new(createUserRequest), resp: new(userResponse), status: http.StatusCreated,
-		extraErrors: []int{http.StatusBadRequest, http.StatusConflict},
+		extraErrors: []int{http.StatusBadRequest, http.StatusConflict}, privateOnly: true,
 	},
 	{
 		method: http.MethodPatch, path: "/api/v1/users/{id}", access: accessAdmin, handler: (*Handler).updateUser,
@@ -237,7 +239,7 @@ var routeTable = [...]route{
 		method: http.MethodPost, path: "/api/v1/registry-credentials", access: accessAdmin, handler: (*Handler).createCredential,
 		tag: "registry-credentials", summary: "Create a registry credential",
 		req: new(createCredentialRequest), resp: new(credentialResponse), status: http.StatusCreated,
-		extraErrors: []int{http.StatusBadRequest, http.StatusConflict},
+		extraErrors: []int{http.StatusBadRequest, http.StatusConflict}, privateOnly: true,
 	},
 	{
 		method: http.MethodPatch, path: "/api/v1/registry-credentials/{id}", access: accessAdmin, handler: (*Handler).updateCredential,
@@ -245,13 +247,13 @@ var routeTable = [...]route{
 		description: "Sets a new username or token in place, so every project using the credential pulls with it " +
 			"from its next pull. Omitted fields stay as they are.",
 		req: new(updateCredentialRequest), resp: new(credentialResponse),
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound}, privateOnly: true,
 	},
 	{
 		method: http.MethodDelete, path: "/api/v1/registry-credentials/{id}", access: accessAdmin, handler: (*Handler).deleteCredential,
 		tag: "registry-credentials", summary: "Delete a registry credential",
 		req: new(idPath), resp: new(successResponse),
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict}, privateOnly: true,
 	},
 
 	{
@@ -322,14 +324,14 @@ var routeTable = [...]route{
 		tag: "projects", summary: "Add or promote a member",
 		description: "Also changes a member's role. Demoting the last owner is refused. Name the person by user_id, " +
 			"or by user, the exact username or email of an active account, for owners who cannot list users: 400 when none has it.",
-		req: new(addMemberRequest), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest, http.StatusConflict},
+		req: new(addMemberRequest), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest, http.StatusConflict}, privateOnly: true,
 	},
 	{
 		method: http.MethodDelete, path: "/api/v1/projects/{project}/members/{userID}", access: accessOwner, handler: (*Handler).removeMember,
 		tag: "projects", summary: "Remove a member",
 		description: "The last owner cannot be removed.",
 		req:         new(memberPath), resp: new(successResponse),
-		extraErrors: []int{http.StatusBadRequest, http.StatusConflict},
+		extraErrors: []int{http.StatusBadRequest, http.StatusConflict}, privateOnly: true,
 	},
 
 	{
@@ -345,7 +347,7 @@ var routeTable = [...]route{
 		method: http.MethodPost, path: "/api/v1/notifications/seen", access: accessAuthed, handler: (*Handler).markNotificationsSeen,
 		tag: "notifications", summary: "Mark notifications seen",
 		description: "Seen is tracked per user. Idempotent; ids outside the caller's visibility are skipped.",
-		req:         new(markSeenRequest), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest},
+		req:         new(markSeenRequest), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest}, privateOnly: true,
 	},
 	{
 		method: http.MethodGet, path: "/api/v1/projects/{project}/notifications", access: accessViewer, handler: (*Handler).listNotifications,
@@ -359,13 +361,13 @@ var routeTable = [...]route{
 		method: http.MethodPost, path: "/api/v1/projects/{project}/notifications/{id}/seen", access: accessViewer, handler: (*Handler).markNotificationSeen,
 		tag: "projects", summary: "Mark a notification seen",
 		description: "Seen is tracked per user. Idempotent; an id outside the caller's visibility is a no-op.",
-		req:         new(notificationSeenPath), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest},
+		req:         new(notificationSeenPath), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest}, privateOnly: true,
 	},
 	{
 		method: http.MethodDelete, path: "/api/v1/projects/{project}/notifications/{id}/seen", access: accessViewer, handler: (*Handler).markNotificationUnseen,
 		tag: "projects", summary: "Mark a notification unseen",
 		description: "Clears the caller's own seen mark. Idempotent.",
-		req:         new(notificationSeenPath), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest},
+		req:         new(notificationSeenPath), resp: new(successResponse), extraErrors: []int{http.StatusBadRequest}, privateOnly: true,
 	},
 
 	{
@@ -467,7 +469,7 @@ var routeTable = [...]route{
 			"404 a project the caller cannot see, 409 a server without an assistant, and 429 a caller with 3 turns running, or a " +
 			"server with 20 turns or 2 specs.",
 		req: new(startSpecRequest), resp: new(specResponse), status: http.StatusAccepted,
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests}, privateOnly: true,
 	},
 	{
 		method: http.MethodGet, path: "/api/v1/bora/specs", access: accessSession, handler: (*Handler).listSpecs,
@@ -491,7 +493,7 @@ var routeTable = [...]route{
 			"no option and no other, is left to Bora. While confirming: note corrects the proposed decisions. Bora then interviews " +
 			"again. 409 in another state or round, or while a step runs.",
 		req: new(specAnswersRequest), resp: new(specResponse), status: http.StatusAccepted,
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests}, privateOnly: true,
 	},
 	{
 		method: http.MethodPost, path: "/api/v1/bora/specs/{id}/write", access: accessSession, handler: (*Handler).writeSpec,
@@ -500,14 +502,14 @@ var routeTable = [...]route{
 			"then every project's design and tasks at once, each reading only its own code, then test cases that cover every requirement. " +
 			"Once ready, writes them all again. 409 in another state, or while a step runs.",
 		req: new(idPath), resp: new(specResponse), status: http.StatusAccepted,
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests}, privateOnly: true,
 	},
 	{
 		method: http.MethodPost, path: "/api/v1/bora/specs/{id}/retry", access: accessSession, handler: (*Handler).retrySpec,
 		tag: "bora", summary: "Run a failed step again",
 		description: "409 unless the spec failed.",
 		req:         new(idPath), resp: new(specResponse), status: http.StatusAccepted,
-		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
+		extraErrors: []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests}, privateOnly: true,
 	},
 	{
 		method: http.MethodGet, path: "/api/v1/bora/specs/{id}/stream", access: accessSession, handler: (*Handler).followSpec,
@@ -523,13 +525,13 @@ var routeTable = [...]route{
 		tag: "bora", summary: "Stop a spec's running step",
 		description: "For its author or an administrator. The spec keeps what it held and shows failed until the step runs again. " +
 			"Also 204 when no step runs.",
-		req: new(idPath), status: http.StatusNoContent, extraErrors: []int{http.StatusBadRequest, http.StatusNotFound},
+		req: new(idPath), status: http.StatusNoContent, extraErrors: []int{http.StatusBadRequest, http.StatusNotFound}, privateOnly: true,
 	},
 	{
 		method: http.MethodDelete, path: "/api/v1/bora/specs/{id}", access: accessSession, handler: (*Handler).deleteSpec,
 		tag: "bora", summary: "Delete a spec",
 		description: "For its author or an administrator; also stops its step.",
-		req:         new(idPath), status: http.StatusNoContent, extraErrors: []int{http.StatusBadRequest, http.StatusNotFound},
+		req:         new(idPath), status: http.StatusNoContent, extraErrors: []int{http.StatusBadRequest, http.StatusNotFound}, privateOnly: true,
 	},
 	{
 		method: http.MethodGet, path: "/api/v1/bora/specs/{id}/export", access: accessAuthed, handler: (*Handler).exportSpec,

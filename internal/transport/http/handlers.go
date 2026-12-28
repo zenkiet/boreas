@@ -1,20 +1,32 @@
 package httptransport
 
 import (
+	"bytes"
 	"cmp"
+	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/zenkiet/boreas/internal/core"
 	"github.com/zenkiet/boreas/internal/service"
+	"golang.org/x/sync/singleflight"
 )
+
+type dirSnapshot struct {
+	version uint64
+	raw     []byte
+	gzipped []byte
+	etag    string
+}
 
 type Handler struct {
 	tasks         TaskService
@@ -24,6 +36,8 @@ type Handler struct {
 	push          PushStore
 	events        *Hub
 	publicStreams chan struct{}
+	dirSnap       atomic.Pointer[dirSnapshot]
+	dirGroup      singleflight.Group
 	version       string
 	logger        *slog.Logger
 }
@@ -292,11 +306,14 @@ func (h *Handler) listProjects(w http.ResponseWriter, r *http.Request) {
 		}
 		result[i] = fleetProjectDTO{projectDTO: projectFromCore(acc.Project, acc.Role), Tasks: tasks, Bora: bora && served[i], BoraImages: images && served[i]}
 	}
-	writeJSON(w, http.StatusOK, projectsResponse{Projects: result, Total: len(result), CodeSearch: h.bora.CodeSearchEnabled()})
+	writeCachedJSON(w, r, projectsResponse{Projects: result, Total: len(result), CodeSearch: h.bora.CodeSearchEnabled()})
 }
 
-func (h *Handler) publicProjects(w http.ResponseWriter, r *http.Request) {
-	projects, tasks, err := h.projects.Directory(r.Context())
+func (h *Handler) buildDirSnapshot(ctx context.Context, version uint64) (*dirSnapshot, error) {
+	projects, tasks, err := h.projects.Directory(ctx)
+	if err != nil {
+		return nil, err
+	}
 	grouped := make(map[uuid.UUID][]publicTaskDTO, len(projects))
 	for _, task := range tasks {
 		grouped[task.ProjectID] = append(grouped[task.ProjectID], publicTask(task))
@@ -309,7 +326,80 @@ func (h *Handler) publicProjects(w http.ResponseWriter, r *http.Request) {
 		}
 		result[i] = publicProjectDTO{Slug: project.Slug, Name: project.Name, Tasks: list}
 	}
-	h.reply(w, http.StatusOK, publicProjectsResponse{Projects: result, Total: len(result)}, err)
+	var raw bytes.Buffer
+	_ = json.NewEncoder(&raw).Encode(publicProjectsResponse{Projects: result, Total: len(result)})
+	rawBytes := raw.Bytes()
+
+	var gzBuf bytes.Buffer
+	gz := gzipPool.Get().(*gzip.Writer)
+	gz.Reset(&gzBuf)
+	_, _ = gz.Write(rawBytes)
+	_ = gz.Close()
+	gz.Reset(nil)
+	gzipPool.Put(gz)
+
+	return &dirSnapshot{
+		version: version,
+		raw:     rawBytes,
+		gzipped: gzBuf.Bytes(),
+		etag:    etagOf(rawBytes),
+	}, nil
+}
+
+func (h *Handler) publicProjects(w http.ResponseWriter, r *http.Request) {
+	var snap *dirSnapshot
+	if h.events != nil {
+		ver := h.events.PublicVersion()
+		if cached := h.dirSnap.Load(); cached != nil && cached.version == ver {
+			snap = cached
+		} else {
+			v, err, _ := h.dirGroup.Do("dir", func() (any, error) {
+				loadVer := h.events.PublicVersion()
+				if cur := h.dirSnap.Load(); cur != nil && cur.version == loadVer {
+					return cur, nil
+				}
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Second)
+				defer cancel()
+				built, err := h.buildDirSnapshot(ctx, loadVer)
+				if err != nil {
+					return nil, err
+				}
+				if h.events.PublicVersion() == loadVer {
+					h.dirSnap.Store(built)
+				}
+				return built, nil
+			})
+			if err != nil {
+				writeServiceError(w, h.logger, err)
+				return
+			}
+			snap = v.(*dirSnapshot)
+		}
+	} else {
+		var err error
+		snap, err = h.buildDirSnapshot(r.Context(), 0)
+		if err != nil {
+			writeServiceError(w, h.logger, err)
+			return
+		}
+	}
+
+	header := w.Header()
+	header.Set("ETag", snap.etag)
+	header.Set("Cache-Control", "no-cache")
+	if matchesETag(r, snap.etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	header.Set("Content-Type", "application/json; charset=utf-8")
+	if r.Method != http.MethodHead && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		header.Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(snap.gzipped)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(snap.raw)
 }
 
 func (h *Handler) createProject(w http.ResponseWriter, r *http.Request) {
