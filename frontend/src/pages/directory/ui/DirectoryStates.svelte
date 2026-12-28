@@ -3,10 +3,12 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Search from '@lucide/svelte/icons/search';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
 	import { directory } from '#entities/task';
 	import { EmptyState } from '#shared/ui';
+
 	import { NONE } from '../model/scope.ts';
-	import { hrefWith, urlState } from '../model/url-state.ts';
+	import { resetFilters, urlState } from '../model/url-state.svelte.ts';
 	import { CARD, HEAD, HEAD_TEXT, TITLE } from './layout.ts';
 
 	let {
@@ -50,13 +52,13 @@
 		<EmptyState
 			icon={Search}
 			title="No tasks match"
-			description={query
-				? `Nothing matches “${query}”${place ? ` in ${place}` : ''}.`
-				: 'None with this status.'}
+			description={
+				query
+					? `Nothing matches “${query}”${place ? ` in ${place}` : ''}.`
+					: 'None with this status.'
+			}
 		>
-			<a class="btn btn-ghost" href={hrefWith({ q: '', status: '', person: '' }, '')}>
-				Clear filters
-			</a>
+			<button type="button" class="btn btn-ghost" onclick={resetFilters}>Clear filters</button>
 		</EmptyState>
 	{/if}
 </div>

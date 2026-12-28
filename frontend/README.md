@@ -3,8 +3,9 @@
 This folder holds the public pages Boreas serves:
 
 - the task directory;
-- the status page that answers for an environment that is not running;
-- the privacy policy and the help page, mirrored from boreas-client's `public/legal/`.
+- the status page that answers for an environment that is not running.
+
+The team app's privacy policy, terms and help live on the docs site (`docs/content/`), not here.
 
 It is a SvelteKit 3 single-page app using Svelte 5 runes and Tailwind 4. adapter-static writes it into `../internal/web/public`, which the Go binary embeds.
 
@@ -16,12 +17,14 @@ pnpm dev                                  # /api is proxied to http://localhost:
 BOREAS_API=https://boreas.example pnpm dev # or to another server
 ```
 
-| Command      | Runs                                                           |
-| ------------ | -------------------------------------------------------------- |
-| `pnpm check` | svelte-check, which must stay at 0 errors and 0 warnings       |
-| `pnpm lint`  | Prettier and ESLint, including the FSD import boundaries       |
-| `pnpm test`  | Node's built-in runner on `src/**/*.spec.ts`                   |
-| `pnpm build` | the site into `../internal/web/public`; `make build` embeds it |
+| Command      | Runs                                                              |
+| ------------ | ----------------------------------------------------------------- |
+| `pnpm check` | svelte-check, which must stay at 0 errors and 0 warnings          |
+| `pnpm lint`  | oxlint with type-aware rules, including the FSD import boundaries |
+| `pnpm fmt`   | oxfmt; `pnpm fmt:check` only checks                               |
+| `pnpm knip`  | knip, for unused files, exports and dependencies                  |
+| `pnpm test`  | Node's built-in runner on `src/**/*.spec.ts`                      |
+| `pnpm build` | the site into `../internal/web/public`; `make build` embeds it    |
 
 ## Structure
 
@@ -29,7 +32,7 @@ The code follows Feature-Sliced Design: `app > pages > entities > shared`. A lay
 
 - `app/`: tokens (`tokens.css` maps the design system into Tailwind), base styles and the root layout.
 - `routes/`: thin SvelteKit routes, each rendering one page.
-- `pages/{directory,env-status,error,legal}`: code that only one page uses stays in that page.
+- `pages/{directory,env-status,error}`: code that only one page uses stays in that page.
 - `entities/{task,project,user}`: models and UI shared by several pages, including the live `directory` store, which refetches on the public SSE stream.
 - `shared/{api,lib,theme,ui}`: the API client, helpers, the theme and design-system components.
 

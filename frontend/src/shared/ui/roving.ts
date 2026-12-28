@@ -10,10 +10,22 @@ export const roving: Attachment<HTMLElement> = (bar) => {
 	const settle = () => {
 		const list = items();
 		if (!active || !list.includes(active)) active = list[0];
-		for (const item of list) item.tabIndex = item === active ? 0 : -1;
+		for (const item of list) {
+			const next = item === active ? 0 : -1;
+			if (item.tabIndex !== next) item.tabIndex = next;
+		}
 	};
+	const hasButton = (nodes: NodeList) =>
+		[...nodes].some(
+			(node) =>
+				node instanceof HTMLButtonElement ||
+				(node instanceof Element && !!node.querySelector('button'))
+		);
 	settle();
-	const watcher = new MutationObserver(settle);
+	const watcher = new MutationObserver((records) => {
+		if (records.some((record) => hasButton(record.addedNodes) || hasButton(record.removedNodes)))
+			settle();
+	});
 	watcher.observe(bar, { childList: true, subtree: true });
 	const offs = [
 		on(bar, 'focusin', ({ target }) => {

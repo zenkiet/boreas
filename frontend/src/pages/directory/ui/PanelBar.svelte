@@ -2,10 +2,12 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import X from '@lucide/svelte/icons/x';
+
 	import { taskKey } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
+
+	import { hrefWith, switchTask } from '../model/url-state.svelte.ts';
 	import ProjectMark from './ProjectMark.svelte';
-	import { hrefWith, switchTask } from '../model/url-state.ts';
 
 	let { task, onclose }: { task: DirectoryTask; onclose: () => void } = $props();
 
@@ -28,7 +30,7 @@
 	<div class="flex items-center gap-1 ps-4 pe-3 pt-3 max-sm:pt-1.5">
 		<a
 			class="inline-flex min-w-0 items-center gap-2 rounded-nest py-1 ps-1 pe-1.5 text-footnote font-medium text-label-2 no-underline transition-colors duration-200 ease-out hover:bg-fill-1 hover:text-label"
-			href={hrefWith({ person: '' }, task.project.slug)}
+			href={hrefWith({ person: '', task: '' }, task.project.slug)}
 			data-sveltekit-reset="false"
 			title="Show every task in {task.project.name}"
 		>

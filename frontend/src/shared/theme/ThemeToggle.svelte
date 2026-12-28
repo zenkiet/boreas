@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Moon from '@lucide/svelte/icons/moon';
 	import Sun from '@lucide/svelte/icons/sun';
+
 	import { theme } from './theme.svelte.ts';
 
 	const label = $derived(
@@ -15,8 +16,9 @@
 	title={label}
 	onclick={() => theme.toggle()}
 >
-	{#if theme.resolved === 'dark'}<Sun size={20} class="pop" />{:else}<Moon
-			size={20}
-			class="pop"
-		/>{/if}
+	{#if theme.resolved === 'dark'}
+		<Sun size={20} class="pop" />
+	{:else}
+		<Moon size={20} class="pop" />
+	{/if}
 </button>

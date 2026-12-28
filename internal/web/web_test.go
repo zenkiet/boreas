@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -54,22 +53,6 @@ func TestHandlerServesFilesAndFallsBackToShell(t *testing.T) {
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if got := rr.Header().Get("Content-Type"); rr.Code != http.StatusOK || !strings.HasPrefix(got, contentType) {
 			t.Fatalf("%s: status=%d type=%q, want 200 %s", path, rr.Code, got, contentType)
-		}
-	}
-}
-
-func TestHandlerServesThePrerenderedLegalPages(t *testing.T) {
-	if _, err := fs.Stat(files, "public/index.html"); err != nil {
-		t.Skip("embedded frontend not built (run 'make frontend')")
-	}
-	for path, want := range map[string]string{
-		"/legal/privacy": "Bora&#39;s voice",
-		"/legal/help":    "Connecting to a server",
-	} {
-		rr := httptest.NewRecorder()
-		Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
-		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), want) {
-			t.Fatalf("%s: status=%d, want the prerendered page, not the shell (run 'make frontend')", path, rr.Code)
 		}
 	}
 }

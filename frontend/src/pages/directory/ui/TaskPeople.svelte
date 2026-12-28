@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Lock from '@lucide/svelte/icons/lock';
+
 	import { directory } from '#entities/task';
 	import { AvatarStack } from '#entities/user';
 	import type { PublicTask } from '#shared/api';

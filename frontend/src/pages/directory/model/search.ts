@@ -9,10 +9,12 @@ export const needleOf = (query: string): string => query.trim().toLowerCase();
 
 export const matches = (task: DirectoryTask, needle: string): boolean =>
 	!needle ||
-	[task.name, task.description, task.project.slug, task.project.name, ...task.assignees]
-		.join(' ')
-		.toLowerCase()
-		.includes(needle);
+	(
+		task.searchText ??
+		[task.name, task.description, task.project.slug, task.project.name, ...task.assignees]
+			.join(' ')
+			.toLowerCase()
+	).includes(needle);
 
 export const highlight = (text: string, needle: string): Segment[] => {
 	const lower = text.toLowerCase();

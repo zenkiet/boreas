@@ -1,0 +1,14 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"singleQuote": true,
+	"trailingComma": "none",
+	"printWidth": 100,
+	"sortImports": true,
+	"sortPackageJson": false,
+	"svelte": true,
+	"sortTailwindcss": {
+		"stylesheet": "./src/app/styles/app.css"
+	},
+	"ignorePatterns": [".agents/**", ".claude/**", "pnpm-lock.yaml", "skills-lock.json", "static/**"]
+}

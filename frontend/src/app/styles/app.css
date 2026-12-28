@@ -420,16 +420,34 @@
 	}
 }
 
+@utility deferred-group {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 220px;
+
+	@supports not (content-visibility: auto) {
+		contain: layout style paint;
+	}
+}
+
+@utility board-col {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 300px auto 600px;
+
+	@supports not (content-visibility: auto) {
+		contain: layout style paint;
+	}
+}
+
 @utility skeleton {
 	display: block;
 	border-radius: var(--radius-label);
 	background-color: var(--app-fill-2);
-	animation: skeleton-wait 200ms step-end;
+	animation: skeleton-wait 80ms step-end;
 
 	@media (prefers-reduced-motion: no-preference) {
 		animation:
-			skeleton-wait 200ms step-end,
-			skeleton-pulse 1.4s ease-in-out 200ms infinite;
+			skeleton-wait 80ms step-end,
+			skeleton-pulse 1.4s ease-in-out 80ms infinite;
 	}
 }
 

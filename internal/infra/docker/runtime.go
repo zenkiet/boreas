@@ -68,6 +68,39 @@ func (r *Runtime) EnsureNetwork(ctx context.Context) error {
 	return nil
 }
 
+// JoinNetwork puts Boreas's own container on the task network: Compose prefixes the networks it creates,
+// and Docker keeps bridge networks apart, so tasks would be out of reach.
+func (r *Runtime) JoinNetwork(ctx context.Context) error {
+	host, err := os.Hostname()
+	if err != nil {
+		return fmt.Errorf("read hostname: %w", err)
+	}
+	return r.join(ctx, host)
+}
+
+func (r *Runtime) join(ctx context.Context, host string) error {
+	res, err := r.client.ContainerInspect(ctx, host, client.ContainerInspectOptions{})
+	// Not a container at all, or a short hostname that prefixes several container IDs.
+	if errdefs.IsNotFound(err) || errdefs.IsInvalidArgument(err) {
+		return nil
+	}
+	if err != nil {
+		return mapError("inspect own container", err)
+	}
+	self := res.Container
+	// A container's hostname defaults to its short ID; a container that only shares the name is someone else's.
+	if self.Config == nil || self.Config.Hostname != host ||
+		self.NetworkSettings != nil && self.NetworkSettings.Networks[r.network] != nil {
+		return nil
+	}
+	// Host, none and container: networking cannot be connected to another network.
+	if hc := self.HostConfig; hc != nil && (hc.NetworkMode.IsHost() || hc.NetworkMode.IsNone() || hc.NetworkMode.IsContainer()) {
+		return nil
+	}
+	_, err = r.client.NetworkConnect(ctx, r.network, client.NetworkConnectOptions{Container: self.ID})
+	return mapError("join network "+r.network, err)
+}
+
 func (r *Runtime) Pull(ctx context.Context, imageName string, credential *core.RegistryCredential) error {
 	err := r.pull(ctx, imageName, credential)
 	if err != nil && !errors.Is(err, core.ErrInvalidInput) {

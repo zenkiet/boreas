@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import type { DevStatus, DirectoryTask } from '#shared/api';
+
 import { columns, groupTasks, people } from './groups.ts';
 
 const PROJECTS = [

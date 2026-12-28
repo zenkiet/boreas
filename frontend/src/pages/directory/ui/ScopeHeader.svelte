@@ -1,12 +1,14 @@
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+
 	import { directory } from '#entities/task';
 	import { Avatar, AvatarStack } from '#entities/user';
 	import { plural } from '#shared/lib';
 	import { SearchField } from '#shared/ui';
+
 	import { people } from '../model/groups.ts';
 	import type { Heading } from '../model/scope.ts';
-	import { hrefWith, replaceWith, urlState } from '../model/url-state.ts';
+	import { hrefWith, replaceWith, urlState } from '../model/url-state.svelte.ts';
 	import { HEAD, HEAD_SIDE, HEAD_TEXT, TITLE } from './layout.ts';
 	import ProjectMark from './ProjectMark.svelte';
 
@@ -62,7 +64,7 @@
 			<SearchField
 				label="Search tasks, projects and people"
 				placeholder="Search tasks, projects, people"
-				bind:value={() => query, (q) => replaceWith({ q: (query = q) })}
+				bind:value={() => query, (q) => replaceWith({ q: (query = q) }, 150)}
 			/>
 		</search>
 	{/if}

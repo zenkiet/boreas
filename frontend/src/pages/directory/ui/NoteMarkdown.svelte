@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { mount, unmount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+
 	import { CopyButton } from '#shared/ui';
+
 	import { codeName, NOTE_SANITIZER, renderNote } from '../lib/render-note.ts';
+
 	import './note-markdown.css';
 
 	let { source }: { source: string } = $props();

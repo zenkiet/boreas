@@ -13,8 +13,6 @@
 		label,
 		iconOnly = false
 	}: { options: readonly Option[]; value: T; label: string; iconOnly?: boolean } = $props();
-
-	const id = $props.id();
 </script>
 
 <div class="seg" role="group" aria-label={label}>
@@ -25,10 +23,12 @@
 			aria-pressed={value === item.value}
 			aria-label={iconOnly ? item.label : undefined}
 			title={iconOnly ? item.label : undefined}
-			onclick={() => (value = item.value)}
+			onclick={() => {
+				if (value !== item.value) value = item.value;
+			}}
 		>
 			{#if value === item.value}
-				<span class="seg-thumb" style:view-transition-name="seg-{id}"></span>
+				<span class="seg-thumb"></span>
 			{/if}
 			{#if item.icon}<item.icon size={16} />{/if}
 			{#if !iconOnly}{item.label}{/if}

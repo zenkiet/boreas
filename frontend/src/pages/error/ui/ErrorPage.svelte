@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Compass from '@lucide/svelte/icons/compass';
 	import List from '@lucide/svelte/icons/list';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+
 	import { StatusPage } from '#shared/ui';
 
 	const title = $derived(
@@ -12,7 +13,9 @@
 	);
 </script>
 
-<svelte:head><title>{title} · Boreas</title></svelte:head>
+<svelte:head>
+	<title>{title} · Boreas</title>
+</svelte:head>
 
 {#if page.status === 404}
 	<StatusPage icon={Compass} {title} body="Check the address." path={page.url.pathname}>

@@ -1,14 +1,15 @@
 <script lang="ts">
 	import Lock from '@lucide/svelte/icons/lock';
-	import type { DirectoryTask } from '#shared/api';
-	import { plural, stamp } from '#shared/lib';
+
 	import { directory, PipelineRows } from '#entities/task';
 	import { Avatar } from '#entities/user';
+	import type { DirectoryTask } from '#shared/api';
+	import { plural, stamp } from '#shared/lib';
+	import { Skeleton } from '#shared/ui';
 
 	let { task }: { task: DirectoryTask } = $props();
 
-	const load = (username: string) =>
-		directory.tasks.filter((other) => other.assignees.includes(username)).length;
+	const load = (username: string) => directory.assigneeCounts.get(username) ?? 0;
 </script>
 
 {#snippet label(text: string)}
@@ -44,7 +45,9 @@
 
 <section>
 	{@render label('Pipeline')}
-	<ul class="ilist"><PipelineRows {task} now={directory.now} /></ul>
+	<ul class="ilist">
+		<PipelineRows {task} now={directory.now} />
+	</ul>
 </section>
 
 <section>
@@ -52,7 +55,13 @@
 	{#if task.locked}
 		{@render muted('Private', true)}
 	{:else if task.note}
-		{#await import('./NoteMarkdown.svelte') then { default: NoteMarkdown }}
+		{#await import('./NoteMarkdown.svelte')}
+			<div class="flex flex-col gap-2 py-1" role="status" aria-label="Loading note">
+				<Skeleton width="92%" height="14px" />
+				<Skeleton width="78%" height="14px" />
+				<Skeleton width="55%" height="14px" />
+			</div>
+		{:then { default: NoteMarkdown }}
 			<NoteMarkdown source={task.note} />
 		{:catch}
 			<p class="text-footnote whitespace-pre-wrap text-label-2">{task.note}</p>

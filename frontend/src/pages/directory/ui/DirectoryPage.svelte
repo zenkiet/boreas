@@ -2,9 +2,10 @@
 	import { directory } from '#entities/task';
 	import { bySeverity } from '#shared/api';
 	import { rise } from '#shared/ui';
+
 	import { headingOf, inScope } from '../model/scope.ts';
 	import { matches, needleOf } from '../model/search.ts';
-	import { urlState } from '../model/url-state.ts';
+	import { urlState } from '../model/url-state.svelte.ts';
 	import DirectoryStates from './DirectoryStates.svelte';
 	import LoadingState from './LoadingState.svelte';
 	import NotFound from './NotFound.svelte';
@@ -34,7 +35,9 @@
 	);
 </script>
 
-<svelte:head><title>{missing ? 'Not found' : heading.title} · Boreas</title></svelte:head>
+<svelte:head>
+	<title>{missing ? 'Not found' : heading.title} · Boreas</title>
+</svelte:head>
 
 {#if directory.status === 'loading'}
 	<LoadingState />

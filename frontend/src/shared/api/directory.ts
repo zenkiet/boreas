@@ -53,7 +53,10 @@ export interface PublicProject {
 	readonly tasks: readonly PublicTask[];
 }
 
-export type DirectoryTask = PublicTask & { readonly project: { slug: string; name: string } };
+export type DirectoryTask = PublicTask & {
+	readonly project: { slug: string; name: string };
+	readonly searchText?: string;
+};
 
 interface TaskPayload {
 	name: string;
@@ -117,20 +120,35 @@ export const listProjects = (load: typeof fetch = fetch): Promise<readonly Publi
 			}))
 		);
 
+const STATUS_RANK: Record<DevStatus, number> = { blocked: 0, in_progress: 1, ready: 2 };
+
 export const flattenTasks = (projects: readonly PublicProject[]): DirectoryTask[] =>
 	projects.flatMap(({ slug, name, tasks }) =>
-		tasks.map((task) => ({ ...task, project: { slug, name } }))
+		tasks.map((task) => ({
+			...task,
+			project: { slug, name },
+			searchText: [task.name, task.description, slug, name, ...task.assignees]
+				.join(' ')
+				.toLowerCase()
+		}))
 	);
 
 export const bySeverity = <T extends PublicTask>(tasks: readonly T[]): T[] =>
 	[...tasks].sort(
-		(a, b) =>
-			DEV_STATUSES.indexOf(a.devStatus) - DEV_STATUSES.indexOf(b.devStatus) ||
-			byName(a.name, b.name)
+		(a, b) => STATUS_RANK[a.devStatus] - STATUS_RANK[b.devStatus] || byName(a.name, b.name)
 	);
 
 export const devCount = (tasks: readonly PublicTask[], status: DevStatus): number =>
 	tasks.filter((task) => task.devStatus === status).length;
+
+export const devCounts = (tasks: readonly PublicTask[]): Record<DevStatus, number> => {
+	const counts: Record<DevStatus, number> = { blocked: 0, in_progress: 0, ready: 0 };
+	for (const task of tasks) counts[task.devStatus]++;
+	return counts;
+};
+
+export const taskSignature = (task: PublicTask): string =>
+	`${task.status}|${task.devStatus}|${task.updatedAt}|${task.build?.state ?? ''}|${task.build?.progress ?? ''}|${task.lastDeploy?.status ?? ''}|${task.lastDeploy?.at ?? ''}`;
 
 export const taskKey = (task: DirectoryTask): string => `${task.project.slug}/${task.name}`;
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { monogram } from './monogram.ts';
 
 test('monogram joins the first letters of the first and last words', () => {

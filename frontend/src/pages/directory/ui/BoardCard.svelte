@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { ProjectTag } from '#entities/project';
 	import { directory, PipeLabel, pipelineOf } from '#entities/task';
-	import { taskKey } from '#shared/api';
+	import { taskKey, taskSignature } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { ago } from '#shared/lib';
 	import { flash } from '#shared/ui';
-	import { openTask, urlState } from '../model/url-state.ts';
+
+	import { openTask, urlState } from '../model/url-state.svelte.ts';
 	import ContainerFlag from './ContainerFlag.svelte';
 	import TaskId from './TaskId.svelte';
 	import TaskPeople from './TaskPeople.svelte';
@@ -18,7 +19,7 @@
 
 <article
 	class="relative flex scale-100 flex-col gap-2 rounded-nest bg-surface p-3 shadow-1 transition-[box-shadow,scale] duration-200 ease-out hover:ring-1 hover:ring-line has-[[aria-current]]:ring-2 has-[[aria-current]]:ring-accent motion-safe:active:scale-[0.98]"
-	{@attach flash(task)}
+	{@attach flash(taskSignature(task))}
 >
 	<button
 		type="button"

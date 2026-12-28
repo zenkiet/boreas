@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { DirectoryTask } from '#shared/api';
 	import { ProjectTag } from '#entities/project';
 	import { directory, PipelineRows, StatusBadge } from '#entities/task';
 	import { AvatarStack } from '#entities/user';
+	import type { DirectoryTask } from '#shared/api';
 
 	let { task }: { task: DirectoryTask } = $props();
 </script>

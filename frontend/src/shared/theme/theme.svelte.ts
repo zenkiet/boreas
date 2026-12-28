@@ -1,6 +1,6 @@
+import { browser } from '$app/env';
 import { on } from 'svelte/events';
 import { MediaQuery } from 'svelte/reactivity';
-import { browser } from '$app/env';
 
 type Mode = 'light' | 'dark';
 
@@ -35,8 +35,12 @@ class Theme {
 		const next: Mode = this.resolved === 'dark' ? 'light' : 'dark';
 		const system: Mode = this.#prefersDark.current ? 'dark' : 'light';
 		this.#chosen = next === system ? null : next;
-		if (this.#chosen) localStorage.setItem(KEY, next);
-		else localStorage.removeItem(KEY);
+		try {
+			if (this.#chosen) localStorage.setItem(KEY, next);
+			else localStorage.removeItem(KEY);
+		} catch {
+			// Private browsing or blocked storage; keep in-memory choice.
+		}
 	}
 }
 

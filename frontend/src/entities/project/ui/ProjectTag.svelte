@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Layers2 from '@lucide/svelte/icons/layers-2';
 	import { resolve } from '$app/paths';
+	import Layers2 from '@lucide/svelte/icons/layers-2';
 
 	let {
 		slug,

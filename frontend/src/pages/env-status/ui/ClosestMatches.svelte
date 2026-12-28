@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { appUrl, DEV_STATUS_LABEL, taskKey } from '#shared/api';
-	import type { DirectoryTask } from '#shared/api';
 	import { ProjectTag } from '#entities/project';
 	import { StatusGlyph } from '#entities/task';
+	import { appUrl, DEV_STATUS_LABEL, taskKey } from '#shared/api';
+	import type { DirectoryTask } from '#shared/api';
 
 	let { tasks }: { tasks: readonly DirectoryTask[] } = $props();
 </script>

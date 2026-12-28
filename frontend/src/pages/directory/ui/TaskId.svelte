@@ -2,7 +2,9 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import type { ClassValue } from 'svelte/elements';
+
 	import type { PublicTask } from '#shared/api';
+
 	import Highlight from './Highlight.svelte';
 
 	let {
