@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.5 - 2026-12-28
+#### ⚡ Performance Improvements
+- ⚡ optimize mobile filtering and add directory snapshot cache - (1527a8c) - Zen Kiet
+
+- - -
+
 ## v1.38.4 - 2026-12-28
 #### ♻️ Code Refactoring
 - ♻️ streamline task navigation and mobile docs, deploy docs from main - (75ebbd5) - Zen Kiet
