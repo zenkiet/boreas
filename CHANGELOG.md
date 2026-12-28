@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.4 - 2026-12-28
+#### ♻️ Code Refactoring
+- ♻️ streamline task navigation and mobile docs, deploy docs from main - (75ebbd5) - Zen Kiet
+
+- - -
+
 ## v1.38.3 - 2026-12-28
 #### 📝 Documentation
 - 📝 add the docs site and rewrite the guides - (9f5bb1b) - Zen Kiet
