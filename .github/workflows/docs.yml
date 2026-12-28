@@ -2,13 +2,8 @@ name: Docs
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - "docs/**"
-      - "api/openapi.yaml"
-      - "CHANGELOG.md"
-      - ".github/workflows/docs.yml"
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
