@@ -58,7 +58,7 @@ BOREAS_LIBREDESK_URL=https://support.example.com BOREAS_LIBREDESK_INBOX=<inbox U
 
 ## Deploy
 
-`.github/workflows/docs.yml` checks the site and deploys it as a Cloudflare Worker with static assets (`wrangler.json`) when `docs/`, `api/openapi.yaml` or `CHANGELOG.md` changes on `main`. Once per repository:
+`.github/workflows/docs.yml` checks the site and deploys it as a Cloudflare Worker with static assets (`wrangler.json`) when a `v*` release tag is pushed (or manually via `workflow_dispatch`). Once per repository:
 
 - In Cloudflare, create an API token with the **Workers Scripts: Edit** permission, and add the token and your account ID as the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 - Attach your custom domain (e.g. `boreas.zenkiet.dev`) to the `boreas` Worker under **Workers & Pages › Settings › Domains & Routes**.
