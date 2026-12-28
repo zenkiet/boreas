@@ -2,6 +2,14 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.3 - 2026-12-28
+#### 📝 Documentation
+- 📝 add the docs site and rewrite the guides - (9f5bb1b) - Zen Kiet
+#### 👷 Continuous Integration
+- (**docs**) 👷 trigger docs deploy on release tags - (c6fb385) - Zen Kiet
+
+- - -
+
 ## v1.38.2 - 2026-12-15
 #### 🐛 Bug Fixes
 - 🐛 resolve concurrency, proxy, HTTP, web, and store bugs - (f1112b8) - Zen Kiet
