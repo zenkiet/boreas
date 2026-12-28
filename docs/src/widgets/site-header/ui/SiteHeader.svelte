@@ -1,0 +1,34 @@
+<script lang="ts">
+	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+
+	import { SITE } from '#shared/content';
+	import { Brand, docHref, ThemeSwitch } from '#shared/ui';
+
+	import NavLinks from './NavLinks.svelte';
+</script>
+
+<header class="@container sticky top-0 z-40 bg-canvas/95 backdrop-blur-md">
+	<div
+		class="flex h-(--bar) items-center justify-between gap-2 px-4 @[55rem]:grid @[55rem]:grid-cols-[1fr_auto_1fr] @[55rem]:px-11"
+	>
+		<Brand
+			class="justify-self-start @max-[21rem]:gap-1.5 @max-[21rem]:text-lg @max-[19rem]:[&_span]:hidden"
+		/>
+		<nav aria-label="Main" class="hidden items-center @[55rem]:flex">
+			<NavLinks />
+		</nav>
+		<div
+			class="flex items-center gap-3 justify-self-end text-subhead font-medium text-label sm:gap-5"
+		>
+			<a class="inline-flex min-h-11 items-center @[55rem]:hidden" href={docHref('')}>Docs</a>
+			<a
+				class="inline-flex min-h-11 items-center gap-1 hover:text-accent-text"
+				href={SITE.repo}
+				rel="external noreferrer"
+			>
+				GitHub <ArrowUpRight size={15} class="@max-[22rem]:hidden" />
+			</a>
+			<ThemeSwitch />
+		</div>
+	</div>
+</header>

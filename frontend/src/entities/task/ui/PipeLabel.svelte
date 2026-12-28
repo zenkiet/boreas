@@ -63,9 +63,11 @@
 		</svg>
 	{/if}
 	<span class="truncate">
-		<span id={label}>{text}</span>{#if progress}<span aria-hidden="true">
+		<span id={label}>{text}</span>{#if progress}
+			<span aria-hidden="true">
 				{` · ${progress}%`}
-			</span>{/if}
+			</span>
+		{/if}
 	</span>
 </span>
 

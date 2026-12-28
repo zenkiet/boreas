@@ -3,11 +3,32 @@ commit-msg:
     conventional-commit:
       run: sh scripts/validate-commit-msg.sh {1}
 
+# Jobs run in this order, so lint fixes are formatted before they are staged.
 pre-commit:
-  commands:
-    format:
+  jobs:
+    - name: format
       glob: "*.go"
       run: make -s fmt ARGS="--diff {staged_files}"
+    - name: docs-lint
+      root: docs/
+      glob: &scripts ["*.{ts,js,svelte}", "**/*.{ts,js,svelte}"]
+      run: pnpm exec oxlint --type-check --fix --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: docs-format
+      root: docs/
+      glob: &formatted ["*.{ts,js,svelte,css,json,md,yml,yaml,html}", "**/*.{ts,js,svelte,css,json,md,yml,yaml,html}"]
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: frontend-lint
+      root: frontend/
+      glob: *scripts
+      run: pnpm exec oxlint --type-check --fix --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: frontend-format
+      root: frontend/
+      glob: *formatted
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
 
 pre-push:
   parallel: true

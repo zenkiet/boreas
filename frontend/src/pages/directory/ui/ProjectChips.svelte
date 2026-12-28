@@ -4,9 +4,11 @@
 
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+
 	import { directory } from '#entities/task';
 	import { Count, roving, scrollHints } from '#shared/ui';
-	import { showProject, urlState } from '../model/url-state.ts';
+
+	import { showProject, urlState } from '../model/url-state.svelte.ts';
 
 	const chips = $derived([
 		{ slug: '', label: 'All projects', count: directory.tasks.length },
@@ -35,7 +37,7 @@
 	{@attach scrollHints}
 >
 	{#each chips as chip (chip.slug)}
-		{@const pressed = urlState.project === chip.slug}
+		{const pressed = $derived(urlState.project === chip.slug)}
 		<button
 			type="button"
 			class="chip chip-project"

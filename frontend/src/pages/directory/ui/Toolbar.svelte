@@ -1,14 +1,18 @@
 <script lang="ts">
 	import Kanban from '@lucide/svelte/icons/kanban';
 	import List from '@lucide/svelte/icons/list';
+
 	import { StatusGlyph } from '#entities/task';
-	import { DEV_STATUSES, DEV_STATUS_LABEL, devCount } from '#shared/api';
+	import { DEV_STATUSES, DEV_STATUS_LABEL, devCounts } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { Count, roving, scrollHints, Segmented } from '#shared/ui';
+
 	import type { GroupBy } from '../model/groups.ts';
-	import { replaceWith, urlState } from '../model/url-state.ts';
+	import { replaceWith, urlState } from '../model/url-state.svelte.ts';
 
 	let { tasks }: { tasks: DirectoryTask[] } = $props();
+
+	const counts = $derived(devCounts(tasks));
 
 	const GROUPS: { value: GroupBy; label: string }[] = [
 		{ value: 'status', label: 'Status' },
@@ -50,7 +54,7 @@
 				onclick={() => replaceWith({ status })}
 			>
 				<StatusGlyph {status} size={14} />
-				{DEV_STATUS_LABEL[status]}<span data-count><Count value={devCount(tasks, status)} /></span>
+				{DEV_STATUS_LABEL[status]}<span data-count><Count value={counts[status]} /></span>
 			</button>
 		{/each}
 	</div>

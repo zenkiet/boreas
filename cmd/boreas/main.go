@@ -106,6 +106,9 @@ func run(logger *slog.Logger) error {
 	if err := runtime.EnsureNetwork(startupCtx); err != nil {
 		return err
 	}
+	if err := runtime.JoinNetwork(startupCtx); err != nil {
+		logger.Warn("could not join the task network; App URLs may not reach tasks", "network", dockerNetwork, "error", err)
+	}
 
 	routes := proxyinfra.New(dialTimeout, responseTimeout)
 	fallback := http.NewServeMux()

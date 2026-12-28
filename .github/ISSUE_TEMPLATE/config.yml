@@ -1,9 +1,9 @@
 blank_issues_enabled: false
 contact_links:
   - name: Setup and usage documentation
-    url: https://github.com/zenkiet/boreas/blob/main/docs/README.md
+    url: https://github.com/zenkiet/boreas/blob/main/docs/content/README.md
     about: >
-      The guides in docs/ cover installation, tasks, deploys from CI,
+      The guides in docs/content/ cover installation, tasks, deploys from CI,
       notifications, every BOREAS_* setting and the full API route list;
       check them before filing a bug.
   - name: API reference

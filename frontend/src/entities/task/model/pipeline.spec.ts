@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import type { Build, Deploy, PublicTask } from '#shared/api';
+
 import { buildLine, deployLine, pipelineOf } from './pipeline.ts';
 
 const NOW = Date.parse('2026-11-07T14:30:00Z');

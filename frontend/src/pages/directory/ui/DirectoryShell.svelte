@@ -1,18 +1,22 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { onNavigate } from '$app/navigation';
+	import type { Snippet } from 'svelte';
+
 	import { directory } from '#entities/task';
 	import { taskKey } from '#shared/api';
 	import { ThemeToggle } from '#shared/theme';
 	import { Brand, viewTransition } from '#shared/ui';
-	import { closeTask, directionOf, switchesView, urlState } from '../model/url-state.ts';
+
+	import { closeTask, directionOf, switchesView, urlState } from '../model/url-state.svelte.ts';
 	import DirectoryStates from './DirectoryStates.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import TaskPanel from './TaskPanel.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
-	const opened = $derived(directory.tasks.find((task) => taskKey(task) === urlState.task));
+	const opened = $derived(
+		urlState.task ? directory.tasks.find((task) => taskKey(task) === urlState.task) : undefined
+	);
 
 	const reason = (error: unknown) =>
 		`${(error as Partial<App.Error> | undefined)?.message?.replace(/\.$/, '') || 'The page hit an unexpected error'}.`;

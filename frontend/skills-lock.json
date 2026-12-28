@@ -15,6 +15,12 @@
       "skillPath": "skills/modern-web-guidance/SKILL.md",
       "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db"
     },
+    "ui-design": {
+      "source": "zenkiet/agent-skills",
+      "commit": "935234d2d7d7ae95c2225aab922d92c0e672bb99",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/ui-design/SKILL.md",
+      "computedHash": "eaff8af91f0d016447bc5e4d162aae11fd058df7ce6a9fca7a0f9b85bd8db5e9"
     }
   }
 }

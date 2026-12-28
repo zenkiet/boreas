@@ -1,6 +1,8 @@
 <script lang="ts">
 	import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';
+
 	import type { PublicTask } from '#shared/api';
+
 	import { buildLine, deployLine } from '../model/pipeline.ts';
 	import PipeLabel from './PipeLabel.svelte';
 
@@ -42,7 +44,8 @@
 		</span>
 		{#if task.revision.previous}
 			<span class="ms-auto ps-2.5 text-footnote whitespace-nowrap text-label-3">
-				from <span class="font-mono" title={task.revision.previous}>
+				from
+				<span class="font-mono" title={task.revision.previous}>
 					{task.revision.previous.slice(0, 7)}
 				</span>
 			</span>

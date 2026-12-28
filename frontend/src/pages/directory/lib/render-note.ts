@@ -27,7 +27,7 @@ for (const [name, language] of Object.entries({
 
 const BLOCKED_SCHEME = /^(?:javascript|data|vbscript|blob):/i;
 
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0020]/g;
 
 const HTTP_SCHEME = /^https?:/i;

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
+
 	import { directory, StatusGlyph } from '#entities/task';
 	import { Avatar } from '#entities/user';
-	import { Count } from '#shared/ui';
+
 	import type { TaskGroup } from '../model/groups.ts';
-	import { hrefWith, urlState } from '../model/url-state.ts';
+	import { hrefWith, urlState } from '../model/url-state.svelte.ts';
 	import ProjectMark from './ProjectMark.svelte';
 
 	let { group }: { group: TaskGroup } = $props();
@@ -40,7 +41,7 @@
 	{#if group.kind === 'project'}
 		<span class="font-mono text-caption font-normal text-label-3">/{group.key}</span>
 	{/if}
-	<span class="font-medium text-label-3 tabular-nums"><Count value={group.tasks.length} /></span>
+	<span class="font-medium text-label-3 tabular-nums">{group.tasks.length}</span>
 	{#if pick}
 		<a
 			class="ms-auto inline-flex items-center gap-1 font-semibold text-accent-text hover:underline hover:underline-offset-2"

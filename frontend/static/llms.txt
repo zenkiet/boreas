@@ -12,8 +12,3 @@
 
 - [OpenAPI document](/api/v1/openapi.json): every route, request and response
 - [API reference](/api/v1/docs): the OpenAPI document, rendered
-
-## Optional
-
-- [Privacy policy](/legal/privacy)
-- [Help](/legal/help): using the Boreas app

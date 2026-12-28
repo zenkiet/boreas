@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { initials, toneOf } from './avatar.ts';
 
 test('initials take the first letters of the first and last parts', () => {

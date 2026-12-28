@@ -1,15 +1,17 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Compass from '@lucide/svelte/icons/compass';
 	import List from '@lucide/svelte/icons/list';
 	import Power from '@lucide/svelte/icons/power';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+
+	import { directory } from '#entities/task';
 	import type { TaskStatus } from '#shared/api';
 	import { PageTop, Skeleton, StatusPage } from '#shared/ui';
-	import { directory } from '#entities/task';
+
 	import { closestMatches, copyOf, findTask, kindOf } from '../model/kind.ts';
 	import ClosestMatches from './ClosestMatches.svelte';
 	import RetryRing from './RetryRing.svelte';
@@ -25,6 +27,8 @@
 
 	$effect(() => directory.live());
 
+	const failed = $derived(directory.status === 'error' || (!directory.fresh && !!directory.error));
+	const loading = $derived(!directory.fresh && !failed);
 	const slug = $derived(page.params.project ?? '');
 	const name = $derived(page.params.task ?? '');
 	const task = $derived(findTask(directory.tasks, slug, name));
@@ -53,9 +57,7 @@
 
 <svelte:head>
 	<title>
-		{directory.status === 'loading'
-			? 'Boreas'
-			: `${(directory.status === 'error' ? outage : copy).title} · Boreas`}
+		{loading ? 'Boreas' : `${(failed ? outage : copy).title} · Boreas`}
 	</title>
 </svelte:head>
 
@@ -74,7 +76,7 @@
 {/snippet}
 
 <svelte:boundary failed={serverError}>
-	{#if directory.status === 'loading'}
+	{#if loading}
 		<PageTop />
 		<div
 			class="flex flex-col items-center gap-4 px-5 pt-14 max-sm:px-4 max-sm:pt-8"
@@ -85,7 +87,7 @@
 			<Skeleton class="max-w-full" width="280px" height="34px" />
 			<Skeleton class="max-w-full" width="360px" height="20px" />
 		</div>
-	{:else if directory.status === 'error'}
+	{:else if failed}
 		{@render serverError()}
 	{:else}
 		<StatusPage
@@ -104,9 +106,9 @@
 				{/if}
 				<a
 					class={['btn', retries && 'btn-ghost']}
-					href={scoped
-						? resolve('/(directory)/[project]', { project: slug })
-						: resolve('/(directory)')}
+					href={
+						scoped ? resolve('/(directory)/[project]', { project: slug }) : resolve('/(directory)')
+					}
 				>
 					<List size={16} />{scoped ? `All tasks in ${slug}` : 'Browse all tasks'}
 				</a>
@@ -116,7 +118,7 @@
 				{#if task}
 					<TaskContext {task} />
 				{:else if kind === 'missing'}
-					{@const matches = closestMatches(directory.tasks, slug, name)}
+					{const matches = $derived(closestMatches(directory.tasks, slug, name))}
 					{#if matches.length}<ClosestMatches tasks={matches} />{/if}
 				{/if}
 			{/snippet}

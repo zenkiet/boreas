@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+
 	import { highlight } from '../model/search.ts';
 
 	let { text, needle }: { text: string; needle: string } = $props();
@@ -31,12 +32,18 @@
 		};
 </script>
 
-{#if hits}
+{#if !needle}
+	{text}
+{:else if hits}
 	<span {@attach mark(highlight(text, needle))}>{text}</span>
 {:else}
-	{#each highlight(text, needle) as part, i (i)}{#if part.hit}<mark
-				class="rounded-[3px] bg-accent/22 text-inherit underline decoration-accent"
-			>
+	{#each highlight(text, needle) as part, i (i)}
+		{#if part.hit}
+			<mark class="rounded-[3px] bg-accent/22 text-inherit underline decoration-accent">
 				{part.text}
-			</mark>{:else}{part.text}{/if}{/each}
+			</mark>
+		{:else}
+			{part.text}
+		{/if}
+	{/each}
 {/if}

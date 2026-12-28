@@ -9,6 +9,7 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import Link from '@lucide/svelte/icons/link';
 	import type { ClassValue } from 'svelte/elements';
+
 	import { copyText } from '#shared/lib';
 
 	let {
