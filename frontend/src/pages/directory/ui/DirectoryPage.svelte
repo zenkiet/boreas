@@ -5,7 +5,7 @@
 
 	import { headingOf, inScope } from '../model/scope.ts';
 	import { matches, needleOf } from '../model/search.ts';
-	import { urlState } from '../model/url-state.svelte.ts';
+	import { urlState } from '../model/url-state.ts';
 	import DirectoryStates from './DirectoryStates.svelte';
 	import LoadingState from './LoadingState.svelte';
 	import NotFound from './NotFound.svelte';

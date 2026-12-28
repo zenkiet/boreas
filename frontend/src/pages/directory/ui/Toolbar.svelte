@@ -8,7 +8,7 @@
 	import { Count, roving, scrollHints, Segmented } from '#shared/ui';
 
 	import type { GroupBy } from '../model/groups.ts';
-	import { replaceWith, urlState } from '../model/url-state.svelte.ts';
+	import { replaceWith, urlState } from '../model/url-state.ts';
 
 	let { tasks }: { tasks: DirectoryTask[] } = $props();
 

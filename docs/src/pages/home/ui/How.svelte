@@ -37,19 +37,22 @@
 		{#each STEPS as step, index (step.title)}
 			<li
 				data-reveal
-				class="relative ps-11 pb-5 before:absolute before:inset-y-0 before:start-3.5 before:w-px before:bg-accent-line last:before:hidden nav:ps-0 nav:pe-7 nav:pt-11 nav:pb-0 nav:before:inset-x-0 nav:before:top-3.5 nav:before:h-px nav:before:w-auto"
+				class="relative pb-5 before:absolute before:inset-y-0 before:start-3.5 before:w-px before:bg-accent-line last:pb-0 last:before:hidden nav:pe-7 nav:pb-0 nav:before:inset-x-0 nav:before:top-3.5 nav:before:h-px nav:before:w-auto"
 			>
-				<span
-					class="absolute start-0 top-0 grid size-7 place-items-center rounded-full bg-accent-soft text-subhead font-semibold text-accent-text"
+				<a
+					class="group relative block rounded-ctl ps-11 nav:ps-0 nav:pt-11"
+					href="{docHref(step.slug)}#{step.hash}"
 				>
-					{index + 1}
-				</span>
-				<h3 class="font-semibold text-label">
-					<a class="hover:text-accent-text hover:underline" href="{docHref(step.slug)}#{step.hash}">
+					<span
+						class="absolute start-0 top-0 grid size-7 place-items-center rounded-full bg-accent-soft text-subhead font-semibold text-accent-text"
+					>
+						{index + 1}
+					</span>
+					<h3 class="font-semibold text-label group-hover:text-accent-text group-hover:underline">
 						{step.title}
-					</a>
-				</h3>
-				<p class="mt-1 text-callout">{step.text}</p>
+					</h3>
+					<p class="mt-1 text-callout">{step.text}</p>
+				</a>
 			</li>
 		{/each}
 	</ol>

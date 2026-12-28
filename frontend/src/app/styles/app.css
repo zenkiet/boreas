@@ -420,24 +420,6 @@
 	}
 }
 
-@utility deferred-group {
-	content-visibility: auto;
-	contain-intrinsic-block-size: auto 220px;
-
-	@supports not (content-visibility: auto) {
-		contain: layout style paint;
-	}
-}
-
-@utility board-col {
-	content-visibility: auto;
-	contain-intrinsic-size: auto 300px auto 600px;
-
-	@supports not (content-visibility: auto) {
-		contain: layout style paint;
-	}
-}
-
 @utility skeleton {
 	display: block;
 	border-radius: var(--radius-label);

@@ -10,7 +10,7 @@
 
 	import { people } from '../model/groups.ts';
 	import { isUnassigned, NONE } from '../model/scope.ts';
-	import { hrefWith, urlState } from '../model/url-state.svelte.ts';
+	import { hrefWith, urlState } from '../model/url-state.ts';
 	import NavItem from './NavItem.svelte';
 	import ProjectMark from './ProjectMark.svelte';
 

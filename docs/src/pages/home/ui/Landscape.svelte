@@ -8,7 +8,7 @@
 		--cloud-opacity: 0.55;
 		position: absolute;
 		z-index: -1;
-		inset: 0 0 calc(-1 * clamp(8rem, 17vw, 18rem));
+		inset: 0 0 calc(-1 * clamp(4.5rem, 17vw, 18rem));
 		overflow: hidden;
 		pointer-events: none;
 		border-radius: var(--radius-hero);
@@ -44,7 +44,7 @@
 
 	@media (width < 64rem) {
 		.sky::before {
-			height: clamp(16rem, 64vw, 100%);
+			height: clamp(12.5rem, 64vw, 100%);
 			mask-image: linear-gradient(transparent, black 36%);
 		}
 	}
@@ -71,6 +71,13 @@
 		top: 32%;
 		right: 0;
 		scale: -1 1;
+	}
+
+	@media (width < 40rem) {
+		.clouds {
+			inset-block-start: 48%;
+			mask-image: linear-gradient(90deg, black, transparent 20% 80%, black);
+		}
 	}
 
 	@media (prefers-reduced-motion: no-preference) {

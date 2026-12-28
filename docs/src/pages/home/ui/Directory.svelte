@@ -1,8 +1,10 @@
 <script lang="ts">
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Kanban from '@lucide/svelte/icons/kanban';
 	import List from '@lucide/svelte/icons/list';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
+	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 
@@ -18,12 +20,16 @@
 		{ label: 'Board', icon: Kanban }
 	] as const;
 
+	const groupsId = $props.id();
+	const mobile = new MediaQuery('screen and (width < 36rem) and (scripting: enabled)');
+	const motion = new MediaQuery('(prefers-reduced-motion: no-preference)');
+
 	let scope = $state.raw(ALL);
 	let query = $state('');
 	let layout = $state<'Board' | 'List'>('Board');
+	let expanded = $state(false);
 	let search: HTMLInputElement;
 	let step = $state(0);
-	const motion = new MediaQuery('(prefers-reduced-motion: no-preference)');
 
 	// The builds advance together while the preview is in view. Dev status is set by the team.
 	const simulateBuilds: Attachment<HTMLElement> = (node) => {
@@ -41,6 +47,8 @@
 	};
 
 	const needle = $derived(query.trim().toLowerCase());
+	const unfiltered = $derived(scope === ALL && !needle);
+	const folded = $derived(unfiltered && !expanded);
 	const matches = $derived(
 		scope.tasks.filter((task) =>
 			[taskPath(task), task.project.name, task.description, task.person.name].some((text) =>
@@ -63,18 +71,21 @@
 </script>
 
 <figure
-	class="directory @container/directory relative mx-auto flex w-[calc(100%-1.5rem)] max-w-300 overflow-hidden rounded-card bg-canvas text-start sm:w-[92%] sm:rounded-hero lg:w-[86%]"
+	class={[
+		'directory @container/directory relative mx-auto flex w-[calc(100%-1rem)] max-w-300 overflow-hidden rounded-card bg-canvas text-start sm:w-[92%] sm:rounded-hero lg:w-[86%]',
+		{ folded }
+	]}
 >
 	<figcaption class="sr-only">
 		Interactive preview of the Boreas task directory with sample data
 	</figcaption>
 	<DirectorySide {scope} {select} />
-	<div class="@container/tasks min-w-0 flex-1 px-3.5 py-5 sm:p-6 lg:p-8">
-		<div class="flex flex-wrap items-center justify-between gap-4">
-			<div>
-				<h2
-					class="flex items-center gap-2 text-2xl font-bold tracking-tight text-label sm:text-3xl"
-				>
+	<div class="@container/tasks min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+		<div class="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+			<div
+				class="flex w-full flex-wrap items-center justify-between gap-x-2 @min-[36rem]/tasks:block @min-[36rem]/tasks:w-auto"
+			>
+				<h2 class="flex items-center gap-2 text-xl font-bold tracking-tight text-label sm:text-3xl">
 					{scope.name}
 					{#if scope !== ALL}
 						<button
@@ -87,9 +98,12 @@
 						</button>
 					{/if}
 				</h2>
-				<p class="mt-1 text-subhead" role="status">
+				<p
+					class="text-footnote tabular-nums @min-[36rem]/tasks:mt-1 @min-[36rem]/tasks:text-subhead"
+					role="status"
+				>
 					{matches.length} {matches.length === 1 ? 'task' : 'tasks'}
-					{#if scope === ALL && !needle}· {PROJECTS.length} projects{/if}
+					{#if unfiltered}· {PROJECTS.length} projects{/if}
 				</p>
 			</div>
 			<div class="flex w-full min-w-0 items-center gap-3 @min-[36rem]/tasks:w-auto">
@@ -103,7 +117,7 @@
 						bind:this={search}
 						bind:value={query}
 						placeholder="Search tasks"
-						class="min-w-0 flex-1 py-2 text-base text-label placeholder:text-label-3 focus:outline-none sm:text-subhead"
+						class="min-w-0 flex-1 py-2.5 text-base text-label placeholder:text-label-3 focus:outline-none sm:py-2 sm:text-subhead"
 					/>
 				</label>
 				<div
@@ -128,6 +142,7 @@
 		</div>
 		{#if groups.length}
 			<div
+				id={groupsId}
 				class={['groups', { board: layout === 'Board' }]}
 				{@attach reveal}
 				{@attach simulateBuilds}
@@ -145,9 +160,11 @@
 						<span class="text-end">Updated</span>
 					</div>
 				{/if}
-				{#each groups as { kind, label, tasks } (kind)}
-					<div class="group-section">
-						<h3 class="flex items-center gap-2 px-1 text-subhead font-semibold text-label">
+				{#each groups as { kind, label, tasks }, index (kind)}
+					<div class="group-section" inert={mobile.current && folded && index > 0}>
+						<h3
+							class="flex items-center gap-2 text-subhead font-semibold text-label @min-[32rem]/tasks:px-1"
+						>
 							<StatusGlyph {kind} size={17} />
 							{label}
 							<span class="font-medium text-label-3 tabular-nums">{tasks.length}</span>
@@ -167,7 +184,7 @@
 				<p>No matching tasks</p>
 				<button
 					type="button"
-					class="cursor-pointer rounded-ctl px-3 py-2 font-medium text-accent-text hover:underline"
+					class="min-h-11 cursor-pointer rounded-ctl px-3 py-2 font-medium text-accent-text hover:underline"
 					onclick={() => {
 						query = '';
 						search.focus();
@@ -179,6 +196,32 @@
 		{/if}
 	</div>
 </figure>
+
+{#if unfiltered}
+	<div class="more relative hidden justify-center">
+		<button
+			type="button"
+			aria-expanded={expanded}
+			aria-controls={groupsId}
+			class="group relative flex min-h-11 cursor-pointer scroll-mb-2 items-center gap-1.5 rounded-ctl px-3 text-subhead font-medium text-label-2 hover:text-label"
+			onclick={async (event) => {
+				const button = event.currentTarget;
+				expanded = !expanded;
+				await tick();
+				button.scrollIntoView({
+					block: 'nearest',
+					behavior: expanded && motion.current ? 'smooth' : 'auto'
+				});
+			}}
+		>
+			{expanded ? 'Show fewer tasks' : `Show all ${ALL.tasks.length} tasks`}
+			<ChevronDown
+				size={16}
+				class="group-aria-expanded:rotate-180 motion-safe:transition-transform"
+			/>
+		</button>
+	</div>
+{/if}
 
 <style>
 	.directory {
@@ -199,6 +242,46 @@
 		margin-top: 0.625rem;
 		border-radius: var(--radius-row);
 		box-shadow: var(--app-shadow-edge);
+	}
+
+	@media screen and (width < 36rem) and (scripting: enabled) {
+		.more {
+			display: flex;
+		}
+
+		.folded .group-section + .group-section {
+			height: 4rem;
+			overflow: clip;
+		}
+
+		.folded :nth-child(n + 3 of .group-section) {
+			display: none;
+		}
+
+		/* Fade the continuation and the frame into the page, leaving the control clear. */
+		.folded + .more {
+			margin-top: -1.5rem;
+		}
+
+		.folded + .more::before {
+			content: '';
+			position: absolute;
+			inset: -5rem -0.75rem -1.5rem;
+			background: linear-gradient(transparent, var(--app-canvas) 55%);
+			pointer-events: none;
+		}
+	}
+
+	@container tasks (width < 32rem) {
+		.groups {
+			gap: 0.75rem;
+			margin-top: 1rem;
+		}
+
+		ul {
+			margin-top: 0.25rem;
+			box-shadow: none;
+		}
 	}
 
 	@container tasks (32rem <= width < 44rem) {

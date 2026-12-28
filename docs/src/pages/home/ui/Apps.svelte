@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+
 	import { docHref, StoreBadges } from '#shared/ui';
 
 	import { reveal } from './reveal.ts';
@@ -11,10 +13,10 @@
 			<h2 class="display text-3xl sm:text-title2">The team app</h2>
 			<p class="mt-2 max-w-140 text-body/6.5 text-prose">
 				Manage tasks, inspect logs and check resource usage on Android, iPhone or the web.
-				<a class="font-medium text-accent-text hover:underline" href={docHref('help')}>
-					Connect to your server
-				</a>
 			</p>
+			<a class="arrow-link mt-1 text-callout sm:mt-4" href={docHref('help')}>
+				Connect to your server <ArrowRight size={16} />
+			</a>
 		</div>
 		<StoreBadges />
 	</div>

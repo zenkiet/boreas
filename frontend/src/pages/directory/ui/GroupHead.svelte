@@ -6,7 +6,7 @@
 	import { Avatar } from '#entities/user';
 
 	import type { TaskGroup } from '../model/groups.ts';
-	import { hrefWith, urlState } from '../model/url-state.svelte.ts';
+	import { hrefWith, urlState } from '../model/url-state.ts';
 	import ProjectMark from './ProjectMark.svelte';
 
 	let { group }: { group: TaskGroup } = $props();

@@ -17,14 +17,16 @@
 				One API call updates a running task. Send the same digest twice and Boreas leaves the
 				container alone. Your team decides when a build is ready to test.
 			</p>
-			<div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-callout">
+			<div class="mt-1 flex flex-wrap gap-x-6 text-callout sm:mt-4 sm:gap-y-2">
 				<a class="arrow-link" href={docHref('deploy-from-ci')}>CI guide <ArrowRight size={16} /></a>
 				<a class="arrow-link" href={apiHref('post-projects-project-tasks-name-deploy')}>
 					Deploy endpoint <ArrowRight size={16} />
 				</a>
 			</div>
-			<details class="disclosure mt-4 text-subhead/5.5 text-label-2">
-				<summary class="w-fit cursor-pointer py-2 font-medium hover:text-label">
+			<details class="disclosure text-subhead/5.5 text-label-2 sm:mt-4">
+				<summary
+					class="min-h-11 w-fit cursor-pointer py-2.5 font-medium hover:text-label sm:min-h-0 sm:py-2"
+				>
 					Integrations
 				</summary>
 				<ul class="grid gap-2">

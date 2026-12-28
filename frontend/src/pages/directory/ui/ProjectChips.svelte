@@ -8,7 +8,7 @@
 	import { directory } from '#entities/task';
 	import { Count, roving, scrollHints } from '#shared/ui';
 
-	import { showProject, urlState } from '../model/url-state.svelte.ts';
+	import { showProject, urlState } from '../model/url-state.ts';
 
 	const chips = $derived([
 		{ slug: '', label: 'All projects', count: directory.tasks.length },

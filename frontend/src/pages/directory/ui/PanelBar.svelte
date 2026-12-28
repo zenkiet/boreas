@@ -6,7 +6,7 @@
 	import { taskKey } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 
-	import { hrefWith, switchTask } from '../model/url-state.svelte.ts';
+	import { hrefWith, switchTask } from '../model/url-state.ts';
 	import ProjectMark from './ProjectMark.svelte';
 
 	let { task, onclose }: { task: DirectoryTask; onclose: () => void } = $props();

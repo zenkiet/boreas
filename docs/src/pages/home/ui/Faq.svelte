@@ -26,7 +26,7 @@
 					<div class="max-w-160 pb-5">
 						<p><Inline text={answer} /></p>
 						{#if more}
-							<a class="arrow-link mt-3" href="{docHref(more.slug)}#{more.hash}">
+							<a class="arrow-link mt-1 sm:mt-3" href="{docHref(more.slug)}#{more.hash}">
 								{more.text}
 								<ArrowRight size={16} />
 							</a>

@@ -71,7 +71,13 @@
 		scroller.scrollTo({ left: 0, behavior: 'auto' });
 	};
 
-	// Slides the sheet away; the observer closes the dialog once it is out of sight.
+	// A route change can interrupt the slide, so dismiss the dialog immediately on link selection.
+	const dismissDrawer = () => {
+		drawer.close();
+		expanded = false;
+	};
+
+	// Keep the slide for Escape, the close button and backdrop clicks.
 	const closeDrawer = () => scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
 
 	$effect(() => {
@@ -80,8 +86,7 @@
 			(entries) => {
 				const ratio = entries.at(-1)?.intersectionRatio ?? 0;
 				if (ratio < edge) {
-					drawer.close();
-					expanded = false;
+					dismissDrawer();
 				} else if (ratio === 1) {
 					expanded = true;
 					sheet
@@ -167,8 +172,8 @@
 					<X size={18} />
 				</button>
 			</div>
-			<Sections onpick={closeDrawer} />
-			{#if opened}{@render sidebar(closeDrawer)}{/if}
+			<Sections onpick={dismissDrawer} />
+			{#if opened}{@render sidebar(dismissDrawer)}{/if}
 		</div>
 	</div>
 </dialog>

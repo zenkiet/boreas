@@ -9,18 +9,7 @@ import type { GroupBy } from './groups.ts';
 
 type Patch = Partial<Record<'person' | 'q' | 'status' | 'group' | 'view' | 'task', string>>;
 
-let pending = $state<{ href: string; patch: Patch }>();
-let syncTimer: ReturnType<typeof setTimeout> | undefined;
-let inflight = 0;
-
-const activePatch = (): Patch =>
-	pending && (inflight > 0 || pending.href === page.url.href) ? pending.patch : {};
-
-const read = (key: keyof Patch): string => {
-	const draft = activePatch();
-	if (key in draft) return draft[key] ?? '';
-	return page.url.searchParams.get(key) ?? '';
-};
+const read = (key: keyof Patch) => page.url.searchParams.get(key) ?? '';
 
 const oneOf = <T extends string>(value: string, options: readonly T[], fallback: T): T =>
 	options.find((option) => option === value) ?? fallback;
@@ -50,82 +39,35 @@ export const urlState = {
 };
 
 const pathOf = (patch: Patch, project: string) => {
-	const merged = { ...Object.fromEntries(page.url.searchParams), ...activePatch(), ...patch };
+	const merged = { ...Object.fromEntries(page.url.searchParams), ...patch };
 	const search = new URLSearchParams(
 		Object.entries(merged).filter((entry): entry is [string, string] => !!entry[1])
 	).toString();
 	return `${encodeURIComponent(project)}${search ? `?${search}` : ''}`;
 };
 
+const go = (patch: Patch, project: string, options: Parameters<typeof goto>[1]) =>
+	goto(resolve(pathOf(patch, project)), options);
+
 export const hrefWith = (patch: Patch, project = urlState.project) =>
 	resolve(pathOf(patch, project));
 
-const settle = () => {
-	inflight--;
-	if (inflight === 0 && syncTimer === undefined) pending = undefined;
-};
+export const replaceWith = (patch: Patch) =>
+	go(patch, urlState.project, { replace: true, reset: false });
 
-const shallowGo = (replace: boolean) => {
-	inflight++;
-	return goto(resolve(pathOf({}, urlState.project)), {
-		state: page.state,
-		shallow: true,
-		replace
-	}).finally(settle);
-};
-
-const commitReplace = () => {
-	syncTimer = undefined;
-	if (!pending || (inflight === 0 && pending.href !== page.url.href)) return;
-	void shallowGo(true);
-};
-
-export const replaceWith = (patch: Patch, debounceMs = 0) => {
-	const next = { ...activePatch(), ...patch };
-	pending = { href: page.url.href, patch: next };
-	clearTimeout(syncTimer);
-	syncTimer = undefined;
-	if (debounceMs > 0) {
-		syncTimer = setTimeout(commitReplace, debounceMs);
-		return;
-	}
-	commitReplace();
-};
-
-export const resetFilters = () => {
-	clearTimeout(syncTimer);
-	syncTimer = undefined;
-	if (!urlState.project) {
-		replaceWith({ q: '', status: '', person: '' });
-		return;
-	}
-	pending = undefined;
-	void goto(resolve(pathOf({ q: '', status: '', person: '' }, '')), { reset: false });
-};
-
-export const showProject = (project: string) => {
-	clearTimeout(syncTimer);
-	syncTimer = undefined;
-	return goto(resolve(pathOf({ person: '' }, project)), { reset: false });
-};
+export const showProject = (project: string) => go({ person: '' }, project, { reset: false });
 
 let pushed = '';
 
 export const openTask = (key: string) => {
-	clearTimeout(syncTimer);
-	syncTimer = undefined;
-	pending = { href: page.url.href, patch: { ...activePatch(), task: key } };
-	void shallowGo(false).then(() => {
+	void go({ task: key }, urlState.project, { reset: false }).then(() => {
 		pushed = page.url.href;
 	});
 };
 
 export const switchTask = (key: string) => {
 	const own = pushed === page.url.href;
-	clearTimeout(syncTimer);
-	syncTimer = undefined;
-	pending = { href: page.url.href, patch: { ...activePatch(), task: key } };
-	void shallowGo(true).then(() => {
+	void replaceWith({ task: key }).then(() => {
 		if (own) pushed = page.url.href;
 	});
 };
@@ -136,6 +78,8 @@ export const closeTask = () => {
 	history.back();
 };
 
+const VIEW = ['person', 'group', 'view'];
+
 type Hop = { url: URL } | null;
 
 export const switchesView = ({ from, to }: { from: Hop; to: Hop }) =>
@@ -143,7 +87,7 @@ export const switchesView = ({ from, to }: { from: Hop; to: Hop }) =>
 	!!to &&
 	!to.url.searchParams.has('task') &&
 	(from.url.pathname !== to.url.pathname ||
-		from.url.searchParams.get('person') !== to.url.searchParams.get('person'));
+		VIEW.some((key) => from.url.searchParams.get(key) !== to.url.searchParams.get(key)));
 
 const scoped = (hop: Hop) =>
 	!!hop && (hop.url.pathname !== '/' || hop.url.searchParams.has('person'));

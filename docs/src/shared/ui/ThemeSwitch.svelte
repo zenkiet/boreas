@@ -1,9 +1,10 @@
 <script lang="ts">
+	import Moon from '@lucide/svelte/icons/moon';
+	import Sun from '@lucide/svelte/icons/sun';
 	import { onMount } from 'svelte';
 	import { on } from 'svelte/events';
 	import { MediaQuery } from 'svelte/reactivity';
 
-	const disc = $props.id();
 	const key = 'boreas-docs-theme';
 	const system = new MediaQuery('(prefers-color-scheme: dark)');
 	let choice = $state<string>();
@@ -35,51 +36,26 @@
 
 <button
 	type="button"
+	class="group grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-label-2 hover:text-label"
 	role="switch"
 	aria-label="Dark mode"
 	aria-checked={dark}
 	title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
 	onclick={toggle}
 >
-	<svg viewBox="0 0 56 28" width="56" height="28" aria-hidden="true">
-		<defs>
-			<clipPath id={disc}><circle cx="14" cy="14" r="10.5" /></clipPath>
-		</defs>
-		<g class="dusk">
-			<rect width="56" height="28" fill="#29396f" />
-			<g fill="#fff">
-				<path d="M13 6q.45 3.55 3.5 4-3.05.45-3.5 4-.45-3.55-3.5-4Q12.55 9.55 13 6Z" />
-				<path d="M23 14q.35 2.6 2.6 3-2.25.4-2.6 3-.35-2.6-2.6-3 2.25-.4 2.6-3Z" />
-				<circle cx="24" cy="7" r="1" opacity=".7" />
-				<circle cx="10" cy="19" r="1" opacity=".8" />
-			</g>
-		</g>
-		<g class="day" fill="#fff">
-			<path d="M19 29q0-10 9-10a6.5 6.5 0 0 1 12-2q6-1 8 5v7Z" opacity=".48" />
-			<path d="M32 29q0-11 8-11a8 8 0 0 1 16 0v11Z" />
-		</g>
-		<g class="orb">
-			<circle cx="14" cy="14" r="13" fill="#fff" opacity=".25" />
-			<circle class="dusk" cx="14" cy="14" r="11" fill="#41538d" />
-			<circle cx="14" cy="14" r="10" fill="#fff9df" />
-			<circle class="day" cx="14" cy="14" r="8.75" fill="#ffc345" />
-			<g clip-path="url(#{disc})">
-				<circle class="eclipse" cx="21.75" cy="8.6" r="8.25" fill="#41538d" />
-			</g>
-		</g>
-	</svg>
+	<span
+		aria-hidden="true"
+		class="grid size-9 place-items-center rounded-full group-hover:bg-fill-2 motion-safe:transition-[background-color,scale] motion-safe:group-active:scale-95"
+	>
+		<Moon size={20} class="col-start-1 row-start-1 opacity-[calc(1-var(--night))]" />
+		<Sun size={20} class="col-start-1 row-start-1 opacity-(--night)" />
+	</span>
 </button>
 
 <style>
 	button {
-		/* Match the pre-hydration color scheme, including a saved override. */
+		/* Use the saved scheme before hydration, falling back to the system preference. */
 		--night: 0;
-		display: grid;
-		place-items: center;
-		flex: none;
-		min-block-size: 44px;
-		border-radius: 999px;
-		cursor: pointer;
 	}
 
 	:global(:root[data-theme='dark']) button {
@@ -92,61 +68,12 @@
 		}
 	}
 
-	svg {
-		border-radius: inherit;
-		background: linear-gradient(#669eef, #b4d8ff);
-		outline: 1px solid light-dark(#6986be, #6878b4);
-		outline-offset: -1px;
-	}
-
-	.dusk {
-		opacity: var(--night);
-	}
-
-	.day {
-		opacity: calc(1 - var(--night));
-	}
-
-	.orb {
-		transform: translateX(calc(var(--night) * 28px));
-	}
-
-	.eclipse {
-		transform: translate(calc((1 - var(--night)) * 8px), calc((var(--night) - 1) * 8px));
-	}
-
-	@media (hover: hover) and (forced-colors: none) {
-		button:hover svg {
-			outline-color: light-dark(#3e60a4, #96a9d6);
-		}
-	}
-
 	@media (prefers-reduced-motion: no-preference) {
-		svg {
+		span :global(svg) {
+			rotate: calc(var(--night) * 45deg);
 			transition:
-				scale 120ms var(--ease-out),
-				outline-color 150ms;
-		}
-
-		button:active svg {
-			scale: 0.95;
-		}
-
-		.orb,
-		.eclipse {
-			transition: transform 240ms var(--ease-out);
-		}
-
-		.dusk,
-		.day {
-			transition: opacity 180ms ease-out;
-		}
-	}
-
-	@media (forced-colors: active) {
-		svg {
-			forced-color-adjust: none;
-			outline-color: ButtonText;
+				opacity 150ms,
+				rotate 200ms var(--ease-out);
 		}
 	}
 </style>

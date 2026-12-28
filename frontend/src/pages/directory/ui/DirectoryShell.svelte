@@ -7,7 +7,7 @@
 	import { ThemeToggle } from '#shared/theme';
 	import { Brand, viewTransition } from '#shared/ui';
 
-	import { closeTask, directionOf, switchesView, urlState } from '../model/url-state.svelte.ts';
+	import { closeTask, directionOf, switchesView, urlState } from '../model/url-state.ts';
 	import DirectoryStates from './DirectoryStates.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import TaskPanel from './TaskPanel.svelte';

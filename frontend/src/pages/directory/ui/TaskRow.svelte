@@ -7,7 +7,7 @@
 	import type { DirectoryTask } from '#shared/api';
 	import { ago } from '#shared/lib';
 
-	import { openTask, urlState } from '../model/url-state.svelte.ts';
+	import { openTask, urlState } from '../model/url-state.ts';
 	import ContainerFlag from './ContainerFlag.svelte';
 	import Highlight from './Highlight.svelte';
 	import { AREA } from './layout.ts';

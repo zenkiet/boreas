@@ -3,10 +3,10 @@
 	import { DEV_STATUS_LABEL, taskKey } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { plural } from '#shared/lib';
-	import { Count } from '#shared/ui';
+	import { Count, move, rise } from '#shared/ui';
 
 	import { columns } from '../model/groups.ts';
-	import { urlState } from '../model/url-state.svelte.ts';
+	import { urlState } from '../model/url-state.ts';
 	import BoardCard from './BoardCard.svelte';
 
 	let { tasks }: { tasks: DirectoryTask[] } = $props();
@@ -18,8 +18,10 @@
 	{#each columns(tasks, urlState.status) as column (column.status)}
 		{const label = $derived(DEV_STATUS_LABEL[column.status])}
 		<section
-			class="flex snap-start flex-col gap-2 rounded-box bg-fill-1 p-2 board-col"
+			class="flex snap-start flex-col gap-2 rounded-box bg-fill-1 p-2"
 			aria-label="{label}, {plural(column.tasks.length, 'task')}"
+			animate:move
+			transition:rise
 		>
 			<div class="flex items-center gap-2 px-2 pt-1.5 pb-1">
 				<StatusGlyph status={column.status} />
@@ -29,7 +31,7 @@
 				</span>
 			</div>
 			{#each column.tasks as task (taskKey(task))}
-				<div><BoardCard {task} /></div>
+				<div animate:move transition:rise><BoardCard {task} /></div>
 			{:else}
 				<p class="px-2 py-5 text-center text-footnote text-label-3">Nothing here right now</p>
 			{/each}

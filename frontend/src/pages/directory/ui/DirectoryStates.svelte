@@ -8,7 +8,7 @@
 	import { EmptyState } from '#shared/ui';
 
 	import { NONE } from '../model/scope.ts';
-	import { resetFilters, urlState } from '../model/url-state.svelte.ts';
+	import { hrefWith, urlState } from '../model/url-state.ts';
 	import { CARD, HEAD, HEAD_TEXT, TITLE } from './layout.ts';
 
 	let {
@@ -58,7 +58,9 @@
 					: 'None with this status.'
 			}
 		>
-			<button type="button" class="btn btn-ghost" onclick={resetFilters}>Clear filters</button>
+			<a class="btn btn-ghost" href={hrefWith({ q: '', status: '', person: '' }, '')}>
+				Clear filters
+			</a>
 		</EmptyState>
 	{/if}
 </div>

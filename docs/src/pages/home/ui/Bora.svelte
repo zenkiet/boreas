@@ -20,19 +20,23 @@
 
 <section class="wrap mt-11 nav:mt-16">
 	<div class="grid items-center gap-6 nav:grid-cols-2 nav:gap-15">
-		<div class="relative pe-20">
-			<h2 class="display text-3xl sm:text-title2">Ask Bora about a failed task</h2>
+		<div class="relative sm:pe-20">
+			<h2
+				class="display text-3xl max-sm:flex max-sm:min-h-16 max-sm:items-center max-sm:pe-16 sm:text-title2"
+			>
+				Ask Bora about a failed task
+			</h2>
 			<p class="mt-3 text-body/6.5 text-prose">
 				Bora checks recent logs, builds and metrics. Connect Sourcebot to ask about code too. Only
 				you can see the conversation. You approve each proposed change.
 			</p>
-			<a class="arrow-link mt-4 text-callout" href={docHref('bora')}>
+			<a class="arrow-link mt-1 text-callout sm:mt-4" href={docHref('bora')}>
 				How Bora works <ArrowRight size={16} />
 			</a>
 			<div
 				role="presentation"
 				bind:this={mascot}
-				class="absolute -end-3 top-0 size-23 sm:top-6 sm:size-27"
+				class="absolute -end-2 top-0 size-18 sm:-end-3 sm:top-6 sm:size-27"
 				onpointermove={follow}
 				onpointerleave={() => (look = [0, 0])}
 			>

@@ -7,7 +7,7 @@
 	import { EmptyState } from '#shared/ui';
 
 	import { suggest } from '../model/scope.ts';
-	import { hrefWith } from '../model/url-state.svelte.ts';
+	import { hrefWith } from '../model/url-state.ts';
 	import { CARD } from './layout.ts';
 	import ProjectMark from './ProjectMark.svelte';
 

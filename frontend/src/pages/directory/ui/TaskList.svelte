@@ -3,10 +3,10 @@
 	import { taskKey, taskSignature } from '#shared/api';
 	import type { DirectoryTask } from '#shared/api';
 	import { plural } from '#shared/lib';
-	import { flash } from '#shared/ui';
+	import { flash, move, rise } from '#shared/ui';
 
 	import { groupTasks } from '../model/groups.ts';
-	import { urlState } from '../model/url-state.svelte.ts';
+	import { urlState } from '../model/url-state.ts';
 	import GroupHead from './GroupHead.svelte';
 	import { AREA, CARD, COLHEAD, ROW, ROWS } from './layout.ts';
 	import TaskRow from './TaskRow.svelte';
@@ -25,10 +25,12 @@
 			class={AREA.open}
 		></span>
 	</div>
-	{#each groups as group, i (`${group.kind}/${group.key}`)}
+	{#each groups as group (`${group.kind}/${group.key}`)}
 		<section
-			class={['mb-6 last:mb-0', i > 1 && 'deferred-group']}
+			class="mb-6 last:mb-0"
 			aria-label="{group.label}, {plural(group.tasks.length, 'task')}"
+			animate:move
+			transition:rise
 		>
 			<GroupHead {group} />
 			<div class={CARD}>
@@ -38,6 +40,8 @@
 							ROW,
 							'transition-colors duration-[120ms] ease-out hover:bg-fill-1 has-[[aria-current]]:bg-accent-soft'
 						]}
+						animate:move
+						transition:rise
 						{@attach flash(taskSignature(task))}
 					>
 						<TaskRow {task} {needle} {projectColumn} />

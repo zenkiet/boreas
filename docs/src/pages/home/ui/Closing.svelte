@@ -15,7 +15,7 @@
 				Clone Boreas, set your passwords and start the server with Docker Compose. Try it with the
 				public nginx image.
 			</p>
-			<a class="arrow-link mt-4 text-callout" href={docHref('getting-started')}>
+			<a class="arrow-link mt-1 text-callout sm:mt-4" href={docHref('getting-started')}>
 				Open the setup guide <ArrowRight size={16} />
 			</a>
 		</div>

@@ -6,7 +6,7 @@
 	import { ago } from '#shared/lib';
 	import { flash } from '#shared/ui';
 
-	import { openTask, urlState } from '../model/url-state.svelte.ts';
+	import { openTask, urlState } from '../model/url-state.ts';
 	import ContainerFlag from './ContainerFlag.svelte';
 	import TaskId from './TaskId.svelte';
 	import TaskPeople from './TaskPeople.svelte';

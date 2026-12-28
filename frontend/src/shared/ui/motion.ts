@@ -1,13 +1,17 @@
+import { flip } from 'svelte/animate';
 import type { Attachment } from 'svelte/attachments';
 import { cubicOut } from 'svelte/easing';
 import { prefersReducedMotion } from 'svelte/motion';
 import { fly } from 'svelte/transition';
 
-export const T = { quick: 120, base: 200, layout: 400 } as const;
+export const T = { quick: 120, base: 200, layout: 260 } as const;
 const EASE_OUT = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 let crossfading = false;
 const still = () => crossfading || prefersReducedMotion.current;
+
+export const move = (node: Element, rects: { from: DOMRect; to: DOMRect }) =>
+	flip(node, rects, { duration: still() ? 0 : T.layout, easing: cubicOut });
 
 export const rise = (node: Element) =>
 	fly(node, { y: 4, duration: still() ? 0 : T.base, easing: cubicOut });

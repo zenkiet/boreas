@@ -52,12 +52,11 @@
 	.task-row {
 		display: grid;
 		grid-template:
-			'id updated' auto
-			'description description' auto
-			'assignee pipeline' auto / auto 1fr;
-		gap: 0.5rem;
+			'description description updated' auto
+			'assignee pipeline pipeline' auto / auto minmax(0, 1fr) auto;
+		gap: 0.375rem;
 		align-items: center;
-		padding: 0.875rem;
+		padding: 0.75rem;
 	}
 
 	.task-row:where(:not(:first-child)) {
@@ -66,6 +65,7 @@
 
 	.task-id {
 		grid-area: id;
+		display: none;
 	}
 
 	.description {
@@ -90,6 +90,25 @@
 		grid-area: updated;
 	}
 
+	@container tasks (width < 32rem) {
+		.task-row {
+			gap: 0.25rem;
+			padding: 0.5rem 0;
+		}
+	}
+
+	@container tasks (width < 44rem) {
+		.description > div {
+			font-size: var(--text-callout);
+			font-weight: 600;
+		}
+
+		.updated {
+			align-self: start;
+			line-height: 1.25rem;
+		}
+	}
+
 	@container tasks (32rem <= width < 44rem) {
 		.task-row:not(:first-child) {
 			border-top: none;
@@ -106,6 +125,7 @@
 			padding: 0.625rem 0.75rem;
 		}
 
+		.task-row:not(.board) .task-id,
 		.project {
 			display: block;
 		}
@@ -120,14 +140,11 @@
 				'description description' auto
 				'assignee pipeline' auto / auto 1fr;
 			gap: 0.875rem 0.25rem;
+			padding: 0.875rem;
 			border: none;
 			border-radius: var(--radius-row);
 			background-color: var(--app-canvas);
 			box-shadow: var(--app-shadow-edge);
-		}
-
-		.board .task-id {
-			display: none;
 		}
 
 		.board .description > div {
