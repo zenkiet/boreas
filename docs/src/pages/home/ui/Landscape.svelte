@@ -1,15 +1,23 @@
+<script lang="ts">
+	import Guardian from './Guardian.svelte';
+</script>
+
 <div class="sky" aria-hidden="true">
 	<div class="clouds"></div>
+	<Guardian />
 </div>
 
 <style>
 	.sky {
+		--overlap: clamp(4.75rem, 6vw, 6.5rem);
 		--scene: url('../assets/fjord-day.webp');
+		--guardian: url('../assets/guardian-day.webp');
 		--cloud-opacity: 0.55;
 		position: absolute;
 		z-index: -1;
-		inset: 0 0 calc(-1 * clamp(4.5rem, 17vw, 18rem));
+		inset: 0 0 calc(-1 * var(--overlap));
 		overflow: hidden;
+		content-visibility: auto;
 		pointer-events: none;
 		border-radius: var(--radius-hero);
 		background: linear-gradient(light-dark(#88c2ff, #050f2b), light-dark(#dbf1ff, #173979));
@@ -17,12 +25,16 @@
 
 	:global(:root[data-theme='dark']) .sky {
 		--scene: url('../assets/fjord-night.webp');
+		--guardian: url('../assets/guardian-night.webp');
+		--night: 1;
 		--cloud-opacity: 0.16;
 	}
 
 	@media (prefers-color-scheme: dark) {
 		:global(:root:not([data-theme])) .sky {
 			--scene: url('../assets/fjord-night.webp');
+			--guardian: url('../assets/guardian-night.webp');
+			--night: 1;
 			--cloud-opacity: 0.16;
 		}
 	}
@@ -44,7 +56,7 @@
 
 	@media (width < 64rem) {
 		.sky::before {
-			height: clamp(12.5rem, 64vw, 100%);
+			height: clamp(11rem, 56vw, 100%);
 			mask-image: linear-gradient(transparent, black 36%);
 		}
 	}
@@ -74,6 +86,10 @@
 	}
 
 	@media (width < 40rem) {
+		.sky {
+			--overlap: 6vw;
+		}
+
 		.clouds {
 			inset-block-start: 48%;
 			mask-image: linear-gradient(90deg, black, transparent 20% 80%, black);

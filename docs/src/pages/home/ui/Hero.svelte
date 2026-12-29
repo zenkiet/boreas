@@ -30,7 +30,7 @@
 
 <style>
 	.intro {
-		padding-block: clamp(2.75rem, 4.5vw, 5.5rem) clamp(3.5rem, 4.5vw, 6rem);
+		padding-block: clamp(2.75rem, 4.5vw, 5.5rem) clamp(5.25rem, 6vw, 7rem);
 		color: light-dark(#203954, #dae9ff);
 	}
 
@@ -48,7 +48,8 @@
 
 	@media (width < 40rem) {
 		.intro {
-			padding-block: 2.25rem 3rem;
+			/* The guardian moves below the text on narrow screens. */
+			padding-block: 2.25rem clamp(6.5rem, 30vw, 8rem);
 		}
 	}
 
@@ -69,7 +70,7 @@
 
 	@media (min-width: 64rem) and (max-height: 50rem) {
 		.intro {
-			padding-block: 2.75rem 3.25rem;
+			padding-block-start: 2.75rem;
 		}
 
 		h1 {
