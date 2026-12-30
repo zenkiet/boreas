@@ -47,7 +47,7 @@ const (
 	startupTimeout   = 30 * time.Second
 	shutdownTimeout  = 10 * time.Second
 	planTimeout      = 5 * time.Minute
-	pushRelayURL     = "https://push.zenkiet.dev/v1/send"
+	pushRelayURL     = "https://push.boreas.zenkiet.dev/v1/send"
 )
 
 var version = "dev"
