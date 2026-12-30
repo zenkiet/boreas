@@ -4,6 +4,7 @@ export const SITE = {
 	description:
 		'Boreas runs your app in a Docker container for each task, with a stable link that developers and testers can share.',
 	repo: 'https://github.com/zenkiet/boreas',
+	webApp: 'https://app.boreas.zenkiet.dev/',
 	play: 'https://play.google.com/store/apps/details?id=dev.zenkiet.boreas',
 	appStore: 'https://apps.apple.com/vn/app/boreas-ai-devops-agent/id6840870733'
 } as const;

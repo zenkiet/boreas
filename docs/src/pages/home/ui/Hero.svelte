@@ -57,6 +57,8 @@
 
 	h1 {
 		font-size: clamp(2rem, min(10.5vw, 4vw + 1.25rem), 4.75rem);
+		/* Keep Inter's x-height ratio when WebKit recalculates from-font on viewport resize. */
+		font-size-adjust: calc(1118 / 2048);
 		font-variation-settings: 'opsz' 48;
 		line-height: 1.04;
 		letter-spacing: -0.018em;
