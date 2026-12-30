@@ -2,6 +2,17 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v1.38.6 - 2026-12-30
+#### 🚀 Features
+- (**docs**) ✨ link to the web app and stabilize the mobile headline - (e7d1830) - Zen Kiet
+- (**docs**) ✨ animate the Boreas mascot in the landing page hero - (7adb17c) - Zen Kiet
+#### 🐛 Bug Fixes
+- (**push**) 🐛 reach the push relay at push.boreas.zenkiet.dev - (08e761d) - Zen Kiet
+#### ♻️ Code Refactoring
+- (**docs**) ♻️ simplify the GitHub star button in the hero - (5189985) - Zen Kiet
+
+- - -
+
 ## v1.38.5 - 2026-12-28
 #### ⚡ Performance Improvements
 - ⚡ optimize mobile filtering and add directory snapshot cache - (1527a8c) - Zen Kiet
